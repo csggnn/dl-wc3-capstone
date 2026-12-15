@@ -1,0 +1,19 @@
+# Run settings. Any value can be overridden on the command line, e.g. `train.lr=1e-4`.
+
+# `cuda` falls back to `cpu` when no GPU is available.
+device: cuda
+
+model:
+  # timm model name. Weights download from the Hugging Face Hub (timm/<name>) on first use.
+  name: vit_small_patch16_224.augreg_in21k_ft_in1k
+  # Number of Unit types: outputs of the Head.
+  num_classes: 8
+
+data:
+  # Layout: <root>/<split>/<unit_type>/<image>. See data/README.md.
+  root: data
+
+train:
+  batch_size: 32
+  lr: 1.0e-3
+  epochs: 10

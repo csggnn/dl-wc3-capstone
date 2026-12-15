@@ -1,5 +1,9 @@
 # dl-wc3-capstone
 
+Recognition of Warcraft III units in images. A pretrained ViT-S/16 Backbone from the Hugging Face Hub gets a new Head that is trained on Unit types (transfer learning).
+
+Stack: PyTorch, timm, Hydra, MLflow, ONNX.
+
 ## Development
 
 Requirements:
@@ -10,12 +14,19 @@ One-time setup:
 - `uvx pre-commit install`
 
 Commands:
+- Run: `uv run dl-wc3-capstone`. Builds the model and runs one forward pass on a random batch. Hydra overrides follow the command, e.g. `uv run dl-wc3-capstone train.batch_size=4`.
 - All local checks: `uvx pre-commit run --all-files`
 - Tests: `uv run pytest`
 - Type checker: `uv run pyright`
 - Ruff fixes, then formatting:
   `uvx pre-commit run ruff-fix --hook-stage manual --all-files`,
   `uvx pre-commit run ruff-format-fix --hook-stage manual --all-files`
+
+Layout:
+- `src/dl_wc3_capstone/main.py`: entry point.
+- `src/dl_wc3_capstone/conf/config.yaml`: Hydra config.
+- `data/`: datasets, not committed. Layout in `data/README.md`.
+- `outputs/`, `mlruns/`: Hydra and MLflow run output, not committed.
 
 Commit hooks report Ruff findings and change no files.
 

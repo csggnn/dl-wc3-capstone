@@ -16,3 +16,17 @@ htmlcov/
 
 # Git worktrees
 .trees/
+
+# Data and run artifacts
+data/*
+!data/README.md
+!data/samples/
+outputs/
+multirun/
+mlruns/
+mlartifacts/
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.safetensors

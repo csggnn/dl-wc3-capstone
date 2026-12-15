@@ -32,14 +32,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: uvx pre-commit run gitleaks-committed --all-files --hook-stage manual
 
-      - name: Install the locked environment
+      - name: Install the locked environment with CPU-only PyTorch
         if: ${{ !cancelled() }}
-        run: uv sync --locked
+        run: uv sync --locked --no-group cu130 --group cpu
 
       - name: Run tests
         if: ${{ !cancelled() }}
-        run: uv run pytest
+        run: uv run --no-sync pytest
 
       - name: Run the type checker
         if: ${{ !cancelled() }}
-        run: uv run pyright
+        run: uv run --no-sync pyright

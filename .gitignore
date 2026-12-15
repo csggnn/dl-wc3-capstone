@@ -13,3 +13,6 @@ htmlcov/
 .env
 .venv/
 .claude/settings.local.json
+
+# Git worktrees
+.trees/

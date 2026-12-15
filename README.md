@@ -25,7 +25,8 @@ Commands:
 Layout:
 - `src/dl_wc3_capstone/main.py`: entry point.
 - `src/dl_wc3_capstone/conf/config.yaml`: Hydra config.
-- `data/`: datasets, not committed. Layout in `data/README.md`.
+- `scripts/check_pretrained_imagenet.py`: shows the top 3 ImageNet classes of the pretrained model for each image in `data/samples/`. Run: `uv run python scripts/check_pretrained_imagenet.py`.
+- `data/`: datasets, not committed. `data/samples/` holds committed sample images. Layout in `data/README.md`.
 - `outputs/`, `mlruns/`: Hydra and MLflow run output, not committed.
 
 Commit hooks report Ruff findings and change no files.

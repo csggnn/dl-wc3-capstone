@@ -1,6 +1,8 @@
 # Data
 
-Datasets are not committed. Only this file is tracked.
+Datasets are not committed. Tracked files: this README and `samples/`.
+
+`samples/` holds item icons (armor, shield, sword) that `scripts/check_pretrained_imagenet.py` classifies with the pretrained ImageNet model. Source: [OSARE Weapon Icons](https://opengameart.org/content/osare-weapon-icons) by blarumyrran, CC0 (`steel_armor.png`, `buckler.png`, `longsword.png`).
 
 Dataset layout, read by `torchvision.datasets.ImageFolder`:
 

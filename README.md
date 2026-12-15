@@ -19,7 +19,7 @@ Commands:
 
 Commit hooks report Ruff findings and change no files.
 
-CI (`.github/workflows/ci.yml`) runs on pull requests and on pushes to `master`. Its `check` job runs the pre-commit hooks, the tests and the type checker. `master` accepts only pull requests that pass `check`.
+CI (`.github/workflows/ci.yml`) runs on pull requests and on pushes to `master`. Its `check` job runs the pre-commit hooks, a gitleaks scan of the committed content, the tests and the type checker. `master` accepts only pull requests that pass `check`.
 
 Automation:
 - Dependabot updates GitHub Actions, pre-commit hooks and uv packages weekly. Minor and patch updates merge automatically after CI passes.

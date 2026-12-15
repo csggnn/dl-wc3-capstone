@@ -1,6 +1,6 @@
 # dl-wc3-capstone
 
-Recognition of Warcraft III units in images. A pretrained ViT-S/16 Backbone from the Hugging Face Hub gets a new Head that is trained on Unit types (transfer learning).
+Recognition of Warcraft III units in images. A pretrained ViT-S/16 Backbone from the Hugging Face Hub gets a new Head that is trained on Unit types (transfer learning). Terms are defined in `GLOSSARY.md`.
 
 Stack: PyTorch, timm, Hydra, MLflow, ONNX.
 

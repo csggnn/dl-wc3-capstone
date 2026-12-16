@@ -9,13 +9,21 @@ annotation, at native resolution, clipped to the image.
 
 import argparse
 import json
+import math
 import pathlib
 
 import PIL.Image
 
 
+def path_component(name: str) -> str:
+    if name in {"", ".", ".."} or "/" in name or "\\" in name:
+        raise SystemExit(f"{name!r}: not a single path component")
+    return name
+
+
 def find_image(images: pathlib.Path, file_name: str) -> pathlib.Path:
-    matches = list(images.glob(f"*/{file_name}"))
+    path_component(file_name)
+    matches = [d / file_name for d in images.iterdir() if (d / file_name).is_file()]
     if len(matches) != 1:
         raise SystemExit(f"{file_name}: expected 1 match in {images}/*/, found {len(matches)}")
     return matches[0]
@@ -23,7 +31,7 @@ def find_image(images: pathlib.Path, file_name: str) -> pathlib.Path:
 
 def crop_dataset(annotations: pathlib.Path, images: pathlib.Path, out: pathlib.Path) -> None:
     coco = json.loads(annotations.read_text())
-    categories = {c["id"]: c["name"] for c in coco["categories"]}
+    categories = {c["id"]: path_component(c["name"]) for c in coco["categories"]}
     paths = {im["id"]: find_image(images, im["file_name"]) for im in coco["images"]}
 
     out.mkdir(parents=True)  # Fails if `out` exists.
@@ -31,13 +39,14 @@ def crop_dataset(annotations: pathlib.Path, images: pathlib.Path, out: pathlib.P
         path = paths[ann["image_id"]]
         x, y, w, h = ann["bbox"]
         with PIL.Image.open(path) as im:
-            # PIL pads out-of-image areas; the box is clipped to the image instead.
+            # The crop covers every pixel the box touches. PIL pads out-of-image areas;
+            # the box is clipped to the image instead.
             crop = im.crop(
                 (
-                    max(0, round(x)),
-                    max(0, round(y)),
-                    min(im.width, round(x + w)),
-                    min(im.height, round(y + h)),
+                    max(0, math.floor(x)),
+                    max(0, math.floor(y)),
+                    min(im.width, math.ceil(x + w)),
+                    min(im.height, math.ceil(y + h)),
                 )
             )
         split = path.parent.name

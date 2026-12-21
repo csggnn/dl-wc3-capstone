@@ -4,6 +4,6 @@
 - Commit hooks report Ruff findings and change nothing. Fixes: `uvx pre-commit run ruff-fix --hook-stage manual --all-files`, then `ruff-format-fix`.
 - `master` accepts only pull requests that pass the `check` CI job.
 <!-- setup-repo:end -->
-- Run: `uv run dl-wc3-capstone`. Tests: `uv run pytest`. Types: `uv run pyright`.
+- Run: `uv run dl-wc3-capstone`. MLflow server: `uv run python scripts/mlflow_server.py`. Tests: `uv run pytest`. Types: `uv run pyright`.
 - `uv sync` installs CUDA PyTorch (group `cu130`). CI uses `uv sync --locked --no-group cu130 --group cpu` and `uv run --no-sync`.
 - When commands, hooks or CI change, update the lines above this one and the Development docs.

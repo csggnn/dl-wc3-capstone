@@ -29,7 +29,6 @@ Layout:
 - `src/dl_wc3_capstone/conf/config.yaml`: Hydra config.
 - `scripts/mlflow_server.py`: starts the MLflow server with settings from the Hydra config.
 - `scripts/check_pretrained_imagenet.py`: shows the top 3 ImageNet classes of the pretrained model for each image in `data/samples/`. Run: `uv run python scripts/check_pretrained_imagenet.py`.
-- `scripts/coco_to_imagefolder.py`: crops the bounding boxes of a COCO export into a classification dataset. Usage in `data/README.md`.
 - `data/`: committed sample images in `data/samples/`, and the layout of the data folder in `data/README.md`.
 - `outputs/`: Hydra run output, not committed.
 

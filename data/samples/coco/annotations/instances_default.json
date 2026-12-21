@@ -1,0 +1,15 @@
+{
+  "categories": [
+    {"id": 1, "name": "windmill", "supercategory": ""},
+    {"id": 2, "name": "castle", "supercategory": ""},
+    {"id": 3, "name": "house", "supercategory": ""}
+  ],
+  "images": [
+    {"id": 1, "width": 918, "height": 515, "file_name": "medieval_rts.png"}
+  ],
+  "annotations": [
+    {"id": 1, "image_id": 1, "category_id": 1, "bbox": [502, 66, 58, 84], "area": 4872, "iscrowd": 0},
+    {"id": 2, "image_id": 1, "category_id": 2, "bbox": [597, 211, 66, 80], "area": 5280, "iscrowd": 0},
+    {"id": 3, "image_id": 1, "category_id": 3, "bbox": [251, 198, 49, 51], "area": 2499, "iscrowd": 0}
+  ]
+}

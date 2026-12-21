@@ -1,6 +1,7 @@
 """Trains the Head to classify Unit crops by Unit type and logs the run to MLflow."""
 
 import pathlib
+from typing import NamedTuple
 
 import hydra
 import matplotlib.pyplot as plt
@@ -19,14 +20,20 @@ from timm.data.config import resolve_model_data_config
 from dl_wc3_capstone.data import UnitDataSet
 
 
-def eval_imgrid(results: list[tuple[int, int, int]], dataset: UnitDataSet, cols: int = 6) -> Figure:
+class Prediction(NamedTuple):
+    """True and predicted Unit type id of sample `sample_index` of a `UnitDataSet`."""
+
+    sample_index: int
+    true_id: int
+    pred_id: int
+
+
+def prediction_grid(results: list[Prediction], dataset: UnitDataSet, cols: int = 6) -> Figure:
     """Plot crops of `dataset` with their true and predicted Unit types.
 
-    Each cell shows the crop, the sample name, and the true and predicted Unit type.
-    The cell title is green for a correct prediction and red for a wrong one.
-
-    Args:
-        results: One (sample index, true class id, predicted class id) tuple per cell.
+    One cell per result. Each cell shows the crop, the sample name, and the true and
+    predicted Unit type. The cell title is green for a correct prediction and red for a
+    wrong one.
 
     Returns:
         The figure. The caller closes it.
@@ -36,8 +43,7 @@ def eval_imgrid(results: list[tuple[int, int, int]], dataset: UnitDataSet, cols:
     fig, axes = plt.subplots(rows, cols, figsize=(3 * cols, 3 * rows), squeeze=False)
     for ax in axes.flat:
         ax.axis("off")
-    # The grid can have more cells than results. zip stops at the last result.
-    for ax, (index, true_id, pred_id) in zip(axes.flat, results, strict=False):
+    for ax, (index, true_id, pred_id) in zip(axes.flat[: len(results)], results, strict=True):
         ax.imshow(dataset.crop(index))
         ax.set_title(
             f"{dataset.name(index)}\ntrue: {classes[true_id]}\npred: {classes[pred_id]}",
@@ -83,17 +89,16 @@ def main(cfg: DictConfig) -> None:
         p.requires_grad = True
     # eval() and train() do not change requires_grad.
 
-    # Input size, mean and std used in the Backbone's pretraining.
-    # Images must be resized and normalised with these values.
-    data_config = resolve_model_data_config(model)
-    test_transf = timm.data.transforms_factory.create_transform(**data_config, is_training=False)
-    train_transf = timm.data.transforms_factory.create_transform(**data_config, is_training=True)
+    pretrain_preprocessing = resolve_model_data_config(model)
+    create_transform = timm.data.transforms_factory.create_transform
+    test_transf = create_transform(**pretrain_preprocessing, is_training=False)
+    train_transf = create_transform(**pretrain_preprocessing, is_training=True)
 
     assert isinstance(test_transf, torchvision.transforms.Compose)
     assert isinstance(train_transf, torchvision.transforms.Compose)
 
     print(f"device: {device}")
-    print(f"input preprocessing: {data_config}")
+    print(f"input preprocessing: {pretrain_preprocessing}")
 
     data_root = pathlib.Path(cfg.data.root)
     annotations = pathlib.Path(cfg.data.annotations)
@@ -116,8 +121,7 @@ def main(cfg: DictConfig) -> None:
     with mlflow.start_run():
         mlflow.log_params(flatten(OmegaConf.to_container(cfg, resolve=True)))
 
-        # (sample index, true id, predicted id) per test sample, from the latest evaluation.
-        results: list[tuple[int, int, int]] = []
+        results: list[Prediction] = []
 
         for epoch in range(cfg.train.epochs):
             model.train()
@@ -154,20 +158,21 @@ def main(cfg: DictConfig) -> None:
                     loss = loss_fn(logits, lab_ids)
                     loss_sum += loss.item() * len(lab_ids)
                     preds = logits.argmax(dim=1)
-                    results += zip(indices.tolist(), lab_ids.tolist(), preds.tolist(), strict=True)
+                    rows = zip(indices.tolist(), lab_ids.tolist(), preds.tolist(), strict=True)
+                    results += [Prediction(*row) for row in rows]
             test_loss = loss_sum / len(results)
-            test_acc = sum(true_id == pred_id for _, true_id, pred_id in results) / len(results)
+            test_acc = sum(r.true_id == r.pred_id for r in results) / len(results)
             mlflow.log_metrics({"test_loss": test_loss, "test_acc": test_acc}, step=epoch)
             print(f"epoch {epoch}: test loss {test_loss:.3f}, test acc {test_acc:.2%}")
 
         # Prediction grids of the last epoch, in the run's Artifacts tab.
-        fig = eval_imgrid(results, test_dataset)
+        fig = prediction_grid(results, test_dataset)
         mlflow.log_figure(fig, "test_predictions.png")
         plt.close(fig)
 
-        mistakes = [r for r in results if r[1] != r[2]]
+        mistakes = [r for r in results if r.true_id != r.pred_id]
         if mistakes:
-            fig = eval_imgrid(mistakes, test_dataset)
+            fig = prediction_grid(mistakes, test_dataset)
             mlflow.log_figure(fig, "test_mistakes.png")
             plt.close(fig)
         print(f"test mistakes: {len(mistakes)} / {len(results)}")
@@ -179,7 +184,7 @@ def main(cfg: DictConfig) -> None:
             # size of the saved model is variable only when the example has more than
             # one image.
             model = model.cpu().eval()
-            example = torch.zeros(2, *data_config["input_size"]).numpy()
+            example = torch.zeros(2, *pretrain_preprocessing["input_size"]).numpy()
             # MLflow's check of the example loads the model on the GPU when there is one,
             # which a model saved from the CPU does not support. The check is skipped.
             mlflow_pytorch.log_model(

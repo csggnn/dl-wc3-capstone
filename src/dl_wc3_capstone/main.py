@@ -193,11 +193,12 @@ def main(cfg: DictConfig) -> None:
 
         if cfg.mlflow.log_model:
             # Stored on the CPU, so it loads on machines without a GPU. The saved format
-            # records the model's computation by running it on `input_example`, a NumPy
-            # batch of test images. The batch size of the saved model is variable only
-            # when the example has more than one image.
+            # (pt2) records the model's computation by running it on `input_example`.
+            # Only the example's shape and dtype matter, so it holds zeros. The batch
+            # size of the saved model is variable only when the example has more than
+            # one image.
             model = model.cpu().eval()
-            example = torch.stack([test_dataset[i][0] for i in range(2)]).numpy()
+            example = torch.zeros(2, *data_config["input_size"]).numpy()
             # MLflow's check of the example loads the model on the GPU when there is one,
             # which a model saved from the CPU does not support. The check is skipped.
             mlflow_pytorch.log_model(

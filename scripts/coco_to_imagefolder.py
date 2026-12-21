@@ -9,10 +9,11 @@ annotation, at native resolution, clipped to the image.
 
 import argparse
 import json
-import math
 import pathlib
 
 import PIL.Image
+
+from dl_wc3_capstone.data import crop_box
 
 
 def path_component(name: str) -> str:
@@ -37,18 +38,8 @@ def crop_dataset(annotations: pathlib.Path, images: pathlib.Path, out: pathlib.P
     out.mkdir(parents=True)  # Fails if `out` exists.
     for ann in coco["annotations"]:
         path = paths[ann["image_id"]]
-        x, y, w, h = ann["bbox"]
         with PIL.Image.open(path) as im:
-            # The crop covers every pixel the box touches. PIL pads out-of-image areas;
-            # the box is clipped to the image instead.
-            crop = im.crop(
-                (
-                    max(0, math.floor(x)),
-                    max(0, math.floor(y)),
-                    min(im.width, math.ceil(x + w)),
-                    min(im.height, math.ceil(y + h)),
-                )
-            )
+            crop = im.crop(crop_box(ann["bbox"], im.width, im.height))
         split = path.parent.name
         target = out / split / categories[ann["category_id"]]
         target.mkdir(parents=True, exist_ok=True)

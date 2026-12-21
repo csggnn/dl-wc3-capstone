@@ -21,25 +21,25 @@ dl-wc3-capstone-data/
 │   │   ├── test/<screenshot>.{png,jpg}
 │   │   └── annotations/
 │   │       └── instances_default.json
-│   ├── wc3_t1_screenshot_crops_001/    one image per bounding box
-│   │   ├── train/
-│   │   │   ├── <unit_type>/
-│   │   │   │   ├── <screenshot>_<annotation id>.png
-│   │   │   │   └── ...
-│   │   │   └── ...
-│   │   └── test/
-│   │       └── <unit_type>/...
-│   └── archived/                       datasets that no code reads
+│   └── archived/                       deprecated datasets used by earlier versions
 └── mlflow/
     ├── mlflow.db                       runs, parameters, metrics
     └── artifacts/                      logged models and files
 ```
 
 - `instances_default.json` holds the Unit bounding boxes of all screenshots, in COCO format.
-- `data.root` in `src/dl_wc3_capstone/conf/config.yaml` points to `wc3_t1_screenshot_crops_001`.
-- Each `<unit_type>` folder name is one class label, e.g. `OR_grunt`. Labels equal the COCO category names.
-- `train` and `test` contain the same `<unit_type>` folders. A folder can be empty.
-- The number of `<unit_type>` folders equals `model.num_classes`.
+- In `src/dl_wc3_capstone/conf/config.yaml`, `data.root` points to `wc3_t1_screenshot_set_001` and `data.annotations` to its `instances_default.json`.
+- The folder that holds a screenshot, `train/` or `test/`, names the split of its boxes.
+
+## Unit samples
+
+`UnitDataSet` in `src/dl_wc3_capstone/data.py` crops each bounding box from its screenshot when the sample is loaded. No crops are stored.
+
+- The crop covers every pixel the box touches, clipped to the screenshot.
+- Boxes whose crop has fewer than `data.min_box_pixels` pixels are skipped. Default: 1024.
+- Class ids index the COCO category names in alphabetical order, e.g. `OR_grunt`. Every category is a class in every split, also with no boxes in that split.
+- The number of COCO categories equals `model.num_classes`.
+- A sample's display name is `<screenshot stem>_<annotation id>`. CVAT can renumber annotation ids between exports.
 
 ## Building the crops
 

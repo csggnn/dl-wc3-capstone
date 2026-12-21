@@ -21,7 +21,7 @@ data:
 
 mlflow:
   # MLflow experiment that holds the runs.
-  experiment: t1-unit-detector
+  experiment: t1-unit-classifier
   # Store the trained model (architecture and weights) in the run.
   log_model: false
 

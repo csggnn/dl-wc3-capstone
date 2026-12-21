@@ -25,6 +25,8 @@ mlflow:
   log_model: false
 
 train:
-  batch_size: 32
+  # Images per batch, for training and for evaluation.
+  batch_size: 12
+  # AdamW learning rate.
   lr: 1.0e-3
-  epochs: 10
+  epochs: 50

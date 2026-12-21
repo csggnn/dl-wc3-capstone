@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.scripts]
-dl-wc3-capstone = "dl_wc3_capstone.main:main"
+train-unit-classifier = "dl_wc3_capstone.train_unit_classifier:main"
 
 [build-system]
 requires = ["uv_build>=0.13.1,<0.14.0"]

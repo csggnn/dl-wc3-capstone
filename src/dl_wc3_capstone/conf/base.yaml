@@ -1,0 +1,14 @@
+# Settings shared by all models and by scripts/mlflow_server.py.
+# Any value can be overridden on the command line, e.g. `device=cpu`.
+
+# `cuda` falls back to `cpu` when no GPU is available.
+device: cuda
+
+data:
+  # Data folder outside the repository, shared by all worktrees. Layout in data/README.md.
+  # The WC3_DATA_DIR environment variable overrides the default.
+  dir: ${oc.env:WC3_DATA_DIR,${oc.env:HOME}/Projects/dl-wc3-capstone-data}
+
+mlflow:
+  # Tracking server, shared by all worktrees. Start: `uv run python scripts/mlflow_server.py`.
+  tracking_uri: http://localhost:5000

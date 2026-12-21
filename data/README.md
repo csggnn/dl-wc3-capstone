@@ -28,7 +28,7 @@ dl-wc3-capstone-data/
 ```
 
 - `instances_default.json` holds the Unit bounding boxes of all screenshots, in COCO format.
-- In `src/dl_wc3_capstone/conf/config.yaml`, `data.root` points to `wc3_t1_screenshot_set_001` and `data.annotations` to its `instances_default.json`.
+- In `src/dl_wc3_capstone/conf/t1_unit_classifier.yaml`, `data.root` points to `wc3_t1_screenshot_set_001` and `data.annotations` to its `instances_default.json`.
 - The folder that holds a screenshot, `train/` or `test/`, names the split of its boxes.
 
 ## Unit samples

@@ -15,7 +15,7 @@ One-time setup:
 - Data folder: `~/Projects/dl-wc3-capstone-data/`, outside the repository. `WC3_DATA_DIR` or `data.dir=<path>` selects another folder. Layout in `data/README.md`.
 
 Commands:
-- Run: `uv run dl-wc3-capstone`. Trains the Head on the Unit crops of the `train` screenshots, evaluates on the `test` screenshots after each epoch, and logs the run to MLflow. Needs the MLflow server. Settings are in `src/dl_wc3_capstone/conf/config.yaml`. Hydra overrides follow the command, e.g. `uv run dl-wc3-capstone train.epochs=10 mlflow.log_model=true`.
+- Run: `uv run train-unit-classifier`. Trains the Head on the Unit crops of the `train` screenshots, evaluates on the `test` screenshots after each epoch, and logs the run to MLflow. Needs the MLflow server. Settings are in `src/dl_wc3_capstone/conf/t1_unit_classifier.yaml`. Hydra overrides follow the command, e.g. `uv run train-unit-classifier train.epochs=10 mlflow.log_model=true`.
 - MLflow server: `uv run python scripts/mlflow_server.py`. One server for all worktrees, at `mlflow.tracking_uri` (http://localhost:5000). Stores runs in `<data folder>/mlflow/`.
 - All local checks: `uvx pre-commit run --all-files`
 - Tests: `uv run pytest`
@@ -25,8 +25,9 @@ Commands:
   `uvx pre-commit run ruff-format-fix --hook-stage manual --all-files`
 
 Layout:
-- `src/dl_wc3_capstone/main.py`: entry point.
-- `src/dl_wc3_capstone/conf/config.yaml`: Hydra config.
+- `src/dl_wc3_capstone/train_unit_classifier.py`: entry point.
+- `src/dl_wc3_capstone/conf/base.yaml`: Hydra config shared by all models and the MLflow server.
+- `src/dl_wc3_capstone/conf/t1_unit_classifier.yaml`: Hydra config of the Tier 1 Unit type classifier.
 - `scripts/mlflow_server.py`: starts the MLflow server with settings from the Hydra config.
 - `scripts/check_pretrained_imagenet.py`: shows the top 3 ImageNet classes of the pretrained model for each image in `data/samples/`. Run: `uv run python scripts/check_pretrained_imagenet.py`.
 - `data/`: committed sample images in `data/samples/`, and the layout of the data folder in `data/README.md`.

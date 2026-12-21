@@ -12,7 +12,7 @@ import urllib.parse
 from hydra import compose, initialize_config_module
 
 with initialize_config_module(config_module="dl_wc3_capstone.conf", version_base=None):
-    cfg = compose(config_name="config", overrides=sys.argv[1:])
+    cfg = compose(config_name="base", overrides=sys.argv[1:])
 
 store_dir = pathlib.Path(cfg.data.dir).resolve() / "mlflow"
 store_dir.mkdir(parents=True, exist_ok=True)

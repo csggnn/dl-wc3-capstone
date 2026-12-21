@@ -1,7 +1,9 @@
-# Run settings. Any value can be overridden on the command line, e.g. `train.lr=1e-4`.
+# Settings of the Tier 1 Unit type classifier. Shared settings are in base.yaml.
+# Any value can be overridden on the command line, e.g. `train.lr=1e-4`.
 
-# `cuda` falls back to `cpu` when no GPU is available.
-device: cuda
+defaults:
+  - base
+  - _self_
 
 model:
   # timm model name. Weights download from the Hugging Face Hub (timm/<name>) on first use.
@@ -10,9 +12,6 @@ model:
   num_classes: 8
 
 data:
-  # Data folder outside the repository, shared by all worktrees. Layout in data/README.md.
-  # The WC3_DATA_DIR environment variable overrides the default.
-  dir: ${oc.env:WC3_DATA_DIR,${oc.env:HOME}/Projects/dl-wc3-capstone-data}
   # Screenshots. Layout: <root>/{train,test}/<screenshot>. The folder names the split.
   root: ${data.dir}/datasets/wc3_t1_screenshot_set_001
   # COCO file with the Unit bounding boxes of all screenshots.
@@ -21,8 +20,6 @@ data:
   min_box_pixels: 1024
 
 mlflow:
-  # Tracking server, shared by all worktrees. Start: `uv run python scripts/mlflow_server.py`.
-  tracking_uri: http://localhost:5000
   # MLflow experiment that holds the runs.
   experiment: t1-unit-detector
   # Store the trained model (architecture and weights) in the run.

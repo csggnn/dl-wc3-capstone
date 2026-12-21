@@ -51,7 +51,7 @@ def flatten(tree: object, prefix: str = "") -> dict[str, object]:
     return flat
 
 
-@hydra.main(version_base=None, config_path="conf", config_name="config")
+@hydra.main(version_base=None, config_path="conf", config_name="t1_unit_classifier")
 def main(cfg: DictConfig) -> None:
     mlflow.set_tracking_uri(cfg.mlflow.tracking_uri)
 

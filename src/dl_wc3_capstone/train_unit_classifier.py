@@ -1,4 +1,4 @@
-"""Entry point: trains the ViT Head on the Unit crops and logs the run to MLflow."""
+"""Trains the Head to classify Unit crops by Unit type and logs the run to MLflow."""
 
 import pathlib
 
@@ -12,17 +12,24 @@ import torch
 import torch.optim
 import torch.utils.data as t_data
 import torchvision.transforms
+from matplotlib.figure import Figure
 from omegaconf import DictConfig, OmegaConf
 from timm.data.config import resolve_model_data_config
 
 from dl_wc3_capstone.data import UnitDataSet
 
 
-def eval_imgrid(results: list[tuple[int, int, int]], dataset: UnitDataSet, cols: int = 6):
-    """Grid of (sample index, true class id, predicted class id) results of `dataset`.
+def eval_imgrid(results: list[tuple[int, int, int]], dataset: UnitDataSet, cols: int = 6) -> Figure:
+    """Plot crops of `dataset` with their true and predicted Unit types.
 
-    Each cell shows the sample's crop, its name, and the true and predicted class.
-    The title is green when the prediction is correct and red when it is wrong.
+    Each cell shows the crop, the sample name, and the true and predicted Unit type.
+    The cell title is green for a correct prediction and red for a wrong one.
+
+    Args:
+        results: One (sample index, true class id, predicted class id) tuple per cell.
+
+    Returns:
+        The figure. The caller closes it.
     """
     classes = dataset.classes
     rows = max(1, (len(results) + cols - 1) // cols)
@@ -42,7 +49,14 @@ def eval_imgrid(results: list[tuple[int, int, int]], dataset: UnitDataSet, cols:
 
 
 def flatten(tree: object, prefix: str = "") -> dict[str, object]:
-    """Nested dicts as one dict with dotted keys: {"a": {"b": 1}} -> {"a.b": 1}."""
+    """Flatten nested dicts into one dict with dotted keys.
+
+    Example: {"a": {"b": 1}} -> {"a.b": 1}.
+
+    Args:
+        tree: Nested dicts. A value that is not a dict maps to {prefix: tree}.
+        prefix: Dotted key of `tree` within the outer dict. Empty at the top level.
+    """
     if not isinstance(tree, dict):
         return {prefix: tree}
     flat: dict[str, object] = {}
@@ -58,18 +72,16 @@ def main(cfg: DictConfig) -> None:
     use_cuda = cfg.device == "cuda" and torch.cuda.is_available()
     device = torch.device("cuda" if use_cuda else "cpu")
 
-    # 1. Model: pretrained ViT-S/16 Backbone with a new, randomly initialised Head of
-    #    `num_classes` outputs. `print(model)` shows the layers; the Head is `model.head`.
+    # `num_classes` replaces the pretrained Head with a randomly initialised one.
     model = timm.create_model(cfg.model.name, pretrained=True, num_classes=cfg.model.num_classes)
     assert isinstance(model, timm.models.VisionTransformer)
     model = model.to(device)
 
-    # Only the Head parameters are trainable. This setting is made once. Switching the
-    # model between eval() and train() does not change it.
     for p in model.parameters():
         p.requires_grad = False
     for p in model.get_classifier().parameters():
         p.requires_grad = True
+    # eval() and train() do not change requires_grad.
 
     # Input size, mean and std used in the Backbone's pretraining.
     # Images must be resized and normalised with these values.
@@ -102,15 +114,12 @@ def main(cfg: DictConfig) -> None:
 
     mlflow.set_experiment(cfg.mlflow.experiment)
     with mlflow.start_run():
-        # Every config value as a run parameter, with dotted names, e.g. `train.lr`.
         mlflow.log_params(flatten(OmegaConf.to_container(cfg, resolve=True)))
 
         # (sample index, true id, predicted id) per test sample, from the latest evaluation.
         results: list[tuple[int, int, int]] = []
 
         for epoch in range(cfg.train.epochs):
-            # train() and eval() switch layers that behave differently in training,
-            # such as dropout.
             model.train()
             loss_sum = 0.0
             correct = 0
@@ -134,7 +143,6 @@ def main(cfg: DictConfig) -> None:
             mlflow.log_metrics({"train_loss": train_loss, "train_acc": train_acc}, step=epoch)
             print(f"epoch {epoch}: train loss {train_loss:.3f}, train acc {train_acc:.2%}")
 
-            # Evaluation.
             model.eval()
             loss_sum = 0.0
             results = []
@@ -178,10 +186,9 @@ def main(cfg: DictConfig) -> None:
                 model, name="model", input_example=example, validate_serving_input=False
             )
 
-    # 6. Evaluation: accuracy and confusion matrix on a labeled test set.
-
-    # 7. ONNX: export with torch.onnx.export, then check its outputs against PyTorch's
-    #    with onnxruntime.
+    # TODO: confusion matrix of the last evaluation.
+    # TODO: ONNX export with torch.onnx.export. Check its outputs against PyTorch's
+    #       with onnxruntime.
 
 
 if __name__ == "__main__":

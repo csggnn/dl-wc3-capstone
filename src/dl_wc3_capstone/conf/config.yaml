@@ -6,15 +6,19 @@ device: cuda
 model:
   # timm model name. Weights download from the Hugging Face Hub (timm/<name>) on first use.
   name: vit_small_patch16_224.augreg_in21k_ft_in1k
-  # Number of Unit types: outputs of the Head. Equals the number of class folders.
+  # Number of Unit types: outputs of the Head. Equals the number of COCO categories.
   num_classes: 8
 
 data:
   # Data folder outside the repository, shared by all worktrees. Layout in data/README.md.
   # The WC3_DATA_DIR environment variable overrides the default.
   dir: ${oc.env:WC3_DATA_DIR,${oc.env:HOME}/Projects/dl-wc3-capstone-data}
-  # Dataset. Layout: <root>/{train,test}/<unit_type>/<image>.
-  root: ${data.dir}/datasets/wc3_t1_screenshot_crops_001
+  # Screenshots. Layout: <root>/{train,test}/<screenshot>. The folder names the split.
+  root: ${data.dir}/datasets/wc3_t1_screenshot_set_001
+  # COCO file with the Unit bounding boxes of all screenshots.
+  annotations: ${data.root}/annotations/instances_default.json
+  # Boxes whose crop has fewer pixels are skipped.
+  min_box_pixels: 1024
 
 mlflow:
   # Tracking server, shared by all worktrees. Start: `uv run python scripts/mlflow_server.py`.

@@ -1,4 +1,4 @@
-"""Entry point: trains the ViT Head on the Unit images and logs the run to MLflow."""
+"""Entry point: trains the ViT Head on the Unit crops and logs the run to MLflow."""
 
 import pathlib
 
@@ -6,7 +6,6 @@ import hydra
 import matplotlib.pyplot as plt
 import mlflow
 import mlflow.pytorch as mlflow_pytorch
-import PIL.Image
 import timm
 import timm.data
 import torch
@@ -16,50 +15,25 @@ import torchvision.transforms
 from omegaconf import DictConfig, OmegaConf
 from timm.data.config import resolve_model_data_config
 
-
-class UnitDataSet(t_data.Dataset):
-    def __init__(self, root_path: pathlib.Path, transform) -> None:
-        super().__init__()
-        self._transform = transform
-        self._path = root_path
-        self._samples: list[tuple[pathlib.Path, int]] = []
-        self.classes: list[str] = []
-        self.class_to_idx: dict[str, int] = {}
-
-        # Sorted, so that class ids are the same in every run and in every split.
-        class_paths = sorted(p for p in root_path.iterdir() if p.is_dir())
-        for class_id, class_path in enumerate(class_paths):
-            class_name = class_path.name
-            self.class_to_idx[class_name] = class_id
-            self.classes.append(class_name)
-            for sample_path in sorted(class_path.iterdir()):
-                self._samples.append((sample_path, class_id))
-
-    def __len__(self) -> int:
-        return len(self._samples)
-
-    def __getitem__(self, index: int) -> tuple[torch.Tensor, int, str]:
-        """Transformed image, class id and image file path of sample `index`."""
-        im, class_id = self._samples[index]
-        image = PIL.Image.open(im).convert("RGB")
-        return (self._transform(image), class_id, str(im))
+from dl_wc3_capstone.data import UnitDataSet
 
 
-def eval_imgrid(results: list[tuple[str, int, int]], classes: list[str], cols: int = 6):
-    """Grid of (image path, true class id, predicted class id) results.
+def eval_imgrid(results: list[tuple[int, int, int]], dataset: UnitDataSet, cols: int = 6):
+    """Grid of (sample index, true class id, predicted class id) results of `dataset`.
 
-    Each cell shows the image file, its name, and the true and predicted class.
+    Each cell shows the sample's crop, its name, and the true and predicted class.
     The title is green when the prediction is correct and red when it is wrong.
     """
+    classes = dataset.classes
     rows = max(1, (len(results) + cols - 1) // cols)
     fig, axes = plt.subplots(rows, cols, figsize=(3 * cols, 3 * rows), squeeze=False)
     for ax in axes.flat:
         ax.axis("off")
     # The grid can have more cells than results. zip stops at the last result.
-    for ax, (path, true_id, pred_id) in zip(axes.flat, results, strict=False):
-        ax.imshow(PIL.Image.open(path).convert("RGB"))
+    for ax, (index, true_id, pred_id) in zip(axes.flat, results, strict=False):
+        ax.imshow(dataset.crop(index))
         ax.set_title(
-            f"{pathlib.Path(path).name}\ntrue: {classes[true_id]}\npred: {classes[pred_id]}",
+            f"{dataset.name(index)}\ntrue: {classes[true_id]}\npred: {classes[pred_id]}",
             color="green" if true_id == pred_id else "red",
             fontsize=8,
         )
@@ -110,18 +84,17 @@ def main(cfg: DictConfig) -> None:
     print(f"input preprocessing: {data_config}")
 
     data_root = pathlib.Path(cfg.data.root)
-    train_dataset = UnitDataSet(data_root / "train", transform=train_transf)
+    annotations = pathlib.Path(cfg.data.annotations)
+    min_box_pixels = cfg.data.min_box_pixels
+    train_dataset = UnitDataSet(annotations, data_root, "train", train_transf, min_box_pixels)
     batch_size = cfg.train.batch_size
     train_dataloader = t_data.DataLoader(train_dataset, shuffle=True, batch_size=batch_size)
 
-    test_dataset = UnitDataSet(data_root / "test", transform=test_transf)
+    test_dataset = UnitDataSet(annotations, data_root, "test", test_transf, min_box_pixels)
     test_dataloader = t_data.DataLoader(test_dataset, shuffle=False, batch_size=batch_size)
 
-    # Class ids come from the sorted folder names of each split. Both splits must have the
-    # same folders, or the same id would mean a different class in each.
-    assert train_dataset.classes == test_dataset.classes
     assert len(train_dataset.classes) == cfg.model.num_classes, (
-        f"{len(train_dataset.classes)} class folders, model.num_classes={cfg.model.num_classes}"
+        f"{len(train_dataset.classes)} COCO categories, model.num_classes={cfg.model.num_classes}"
     )
 
     loss_fn = torch.nn.CrossEntropyLoss()
@@ -132,8 +105,8 @@ def main(cfg: DictConfig) -> None:
         # Every config value as a run parameter, with dotted names, e.g. `train.lr`.
         mlflow.log_params(flatten(OmegaConf.to_container(cfg, resolve=True)))
 
-        # (image path, true id, predicted id) per test image, from the latest evaluation.
-        results: list[tuple[str, int, int]] = []
+        # (sample index, true id, predicted id) per test sample, from the latest evaluation.
+        results: list[tuple[int, int, int]] = []
 
         for epoch in range(cfg.train.epochs):
             # train() and eval() switch layers that behave differently in training,
@@ -166,27 +139,27 @@ def main(cfg: DictConfig) -> None:
             loss_sum = 0.0
             results = []
             with torch.no_grad():
-                for images, lab_ids, paths in test_dataloader:
+                for images, lab_ids, indices in test_dataloader:
                     images = images.to(device)
                     lab_ids = lab_ids.to(device)
                     logits = model(images)
                     loss = loss_fn(logits, lab_ids)
                     loss_sum += loss.item() * len(lab_ids)
                     preds = logits.argmax(dim=1)
-                    results += zip(paths, lab_ids.tolist(), preds.tolist(), strict=True)
+                    results += zip(indices.tolist(), lab_ids.tolist(), preds.tolist(), strict=True)
             test_loss = loss_sum / len(results)
             test_acc = sum(true_id == pred_id for _, true_id, pred_id in results) / len(results)
             mlflow.log_metrics({"test_loss": test_loss, "test_acc": test_acc}, step=epoch)
             print(f"epoch {epoch}: test loss {test_loss:.3f}, test acc {test_acc:.2%}")
 
         # Prediction grids of the last epoch, in the run's Artifacts tab.
-        fig = eval_imgrid(results, test_dataset.classes)
+        fig = eval_imgrid(results, test_dataset)
         mlflow.log_figure(fig, "test_predictions.png")
         plt.close(fig)
 
         mistakes = [r for r in results if r[1] != r[2]]
         if mistakes:
-            fig = eval_imgrid(mistakes, test_dataset.classes)
+            fig = eval_imgrid(mistakes, test_dataset)
             mlflow.log_figure(fig, "test_mistakes.png")
             plt.close(fig)
         print(f"test mistakes: {len(mistakes)} / {len(results)}")

@@ -30,6 +30,7 @@ Layout:
 - `src/dl_wc3_capstone/conf/t1_unit_classifier.yaml`: Hydra config of the Tier 1 Unit type classifier.
 - `scripts/mlflow_server.py`: starts the MLflow server with settings from the Hydra config.
 - `scripts/check_pretrained_imagenet.py`: shows the top 3 ImageNet classes of the pretrained model for each image in `data/samples/`. Run: `uv run python scripts/check_pretrained_imagenet.py`.
+- `claude_labeler/`: labels Unit boxes, types and player colors from health bars, with SAM 2.1 and Claude. Procedure in `claude_labeler/README.md`.
 - `experiments/`: approaches that were tried, with their results in `experiments/README.md`.
 - `data/`: committed sample images in `data/samples/`, and the layout of the data folder in `data/README.md`.
 - `outputs/`: Hydra run output, not committed.

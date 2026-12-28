@@ -1,5 +1,6 @@
 """Unit samples: bounding box crops of gameplay screenshots, read from a COCO annotation file."""
 
+import collections
 import json
 import math
 import pathlib
@@ -167,6 +168,11 @@ class UnitDataSet(t_data.Dataset):
     def __getitem__(self, index: int) -> tuple[torch.Tensor, int, int]:
         """Transformed crop, class id and index of sample `index`."""
         return self._transform(self.crop(index)), self._samples[index].class_id, index
+
+    def class_counts(self) -> dict[str, int]:
+        """Number of samples of each class, in class id order."""
+        counts = collections.Counter(sample.class_id for sample in self._samples)
+        return {name: counts[i] for i, name in enumerate(self.classes)}
 
     def crop(self, index: int) -> PIL.Image.Image:
         """Untransformed RGB crop of sample `index`."""

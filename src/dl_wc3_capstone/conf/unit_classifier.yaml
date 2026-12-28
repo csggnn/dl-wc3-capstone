@@ -1,0 +1,29 @@
+# Settings of the Unit classifier. Shared settings are in base.yaml.
+# Any value can be overridden on the command line, e.g. `train.lr=1e-4`.
+
+defaults:
+  - base
+  # Images, annotations, split and augmentation: a file name in dataset/.
+  - dataset: blh_full_001
+  # Label to predict and its classes: a file name in target/.
+  - target: unit_type
+  - _self_
+
+model:
+  # timm model name. Weights download from the Hugging Face Hub (timm/<name>) on first use.
+  name: vit_small_patch16_224.augreg_in21k_ft_in1k
+
+mlflow:
+  # MLflow experiment that holds the runs.
+  experiment: ${target.experiment}
+  # Store the trained model (architecture and weights) in the run.
+  log_model: false
+
+train:
+  # Images per batch, for training and for evaluation.
+  batch_size: 64
+  # AdamW learning rate.
+  lr: 1.0e-3
+  epochs: 20
+  # Processes that load images. 0 loads them in the main process.
+  num_workers: 8

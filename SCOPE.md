@@ -18,8 +18,8 @@ The end goal is a tool which takes a WC3 1v1 screenshot and decides which of the
 
 I will approach this project in steps (not necessarily in this order):
 
-- Develop a class-agnostic WC3 unit detector: it detects standard units without assigning a unit type (heroes, creeps and summons will be ignored for the moment).
-- Develop a dedicated unit classifier, exploiting the detector to ease labeling.
+- Find a way to ease unit labeling. A zero-shot generic unit detector (Grounding DINO) did not separate units from scenery on a test screenshot, see [experiments](experiments/README.md). The next approach to try is assisted labeling.
+- Develop a dedicated unit classifier.
 - Develop a dedicated unit color classifier, likely as a separate head of the same classifier model.
 - Develop the full detector and classifier, comparing it with the composed pipeline.
 - The decision will be based, for the moment, on the computed visible army size (food count).

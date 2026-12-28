@@ -30,6 +30,7 @@ Layout:
 - `src/dl_wc3_capstone/conf/t1_unit_classifier.yaml`: Hydra config of the Tier 1 Unit type classifier.
 - `scripts/mlflow_server.py`: starts the MLflow server with settings from the Hydra config.
 - `scripts/check_pretrained_imagenet.py`: shows the top 3 ImageNet classes of the pretrained model for each image in `data/samples/`. Run: `uv run python scripts/check_pretrained_imagenet.py`.
+- `experiments/`: approaches that were tried, with their results in `experiments/README.md`.
 - `data/`: committed sample images in `data/samples/`, and the layout of the data folder in `data/README.md`.
 - `outputs/`: Hydra run output, not committed.
 
@@ -43,4 +44,8 @@ Automation:
 
 ## License
 
-MIT. See `LICENSE`.
+MIT. See `LICENSE`. The MegaGlest images in `experiments/` are licensed under CC BY-SA 3.0. Credits are in `experiments/README.md`.
+
+### Warcraft III images
+
+The repository contains no Warcraft III images. Screenshots show artwork owned by Blizzard Entertainment, and the MIT license cannot cover them. Screenshots taken from videos can also involve the rights of the video's creator. The datasets are kept in the local data folder and are not distributed. Committed example images come from sources with a free license.

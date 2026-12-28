@@ -16,11 +16,9 @@ The end goal is a tool which takes a WC3 1v1 screenshot and decides which of the
 
 ## Steps
 
-I will approach this project in steps (not necessarily in this order):
-
-- Find a way to ease unit labeling. A zero-shot generic unit detector (Grounding DINO) did not separate units from scenery on a test screenshot, see [experiments](experiments/README.md). The next approach to try is assisted labeling.
-- Develop a dedicated unit classifier.
-- Develop a dedicated unit color classifier, likely as a separate head of the same classifier model.
+The original plan for this task to deal with limited labeled unit data was to first develop a generic unit detector, and use it to ease unit labeling. In practice, health-bar based assisted labeling using SAM and a claude code refinement lets us skip this step. A zero-shot detector (Grounding DINO) did not separate units from scenery on a test screenshot, see [experiments](experiments/README.md). The new plan:
+- Develop a dedicated unit classifier, using single unit crops.
+- Develop a dedicated unit color classifier, using single unit crops.
 - Develop the full detector and classifier, comparing it with the composed pipeline.
 - The decision will be based, for the moment, on the computed visible army size (food count).
 

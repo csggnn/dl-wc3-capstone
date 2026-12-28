@@ -28,7 +28,7 @@ Screenshot: `WC3ScrnShot_g_0001_121926_231033_000.png` of `wc3_w3c_1v1_screensho
 | Input | Boxes | Units found |
 |---|---|---|
 | Full game view | 4 | 3 of 5 |
-| 600 px tiles | 10 | 5 of 5 |
+| 600 px tiles | 8 | 5 of 5 |
 | 400 px tiles | 11 | 5 of 5 |
 
 Result with 400 px tiles. The numbers are scores.

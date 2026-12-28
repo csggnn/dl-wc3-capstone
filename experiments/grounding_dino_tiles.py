@@ -22,13 +22,17 @@ TILE_STEP = 0.75  # fraction of the tile size
 
 
 def tile_boxes(width: int, top: int, bottom: int, size: int | None) -> list[tuple[int, ...]]:
-    """Tiles that cover the game view. Without a size, one tile covers all of it."""
+    """Tiles that cover the game view. Without a size, one tile covers all of it.
+
+    A tile is cut to the game view where the view is smaller than the size.
+    """
     if size is None:
         return [(0, top, width, bottom)]
     step = int(size * TILE_STEP)
-    xs = sorted({min(x, width - size) for x in range(0, width, step)})
-    ys = sorted({min(y, bottom - size) for y in range(top, bottom, step)})
-    return [(x, y, x + size, y + size) for y in ys for x in xs]
+    tile_width, tile_height = min(size, width), min(size, bottom - top)
+    xs = sorted({min(x, width - tile_width) for x in range(0, width, step)})
+    ys = sorted({min(y, bottom - tile_height) for y in range(top, bottom, step)})
+    return [(x, y, x + tile_width, y + tile_height) for y in ys for x in xs]
 
 
 def main() -> None:
@@ -69,7 +73,7 @@ def main() -> None:
             draw.rectangle(box, outline="red", width=3)
             draw.text((box[0], box[1] - 12), f"{score:.2f}", fill="yellow")
         sheet.paste(preview.crop((0, top, image.width, bottom)), (0, row * (bottom - top)))
-    sheet.save(target)
+    sheet.save(target, format="PNG")
 
 
 if __name__ == "__main__":

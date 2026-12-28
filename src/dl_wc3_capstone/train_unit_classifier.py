@@ -103,11 +103,15 @@ def main(cfg: DictConfig) -> None:
     data_root = pathlib.Path(cfg.data.root)
     annotations = pathlib.Path(cfg.data.annotations)
     min_box_pixels = cfg.data.min_box_pixels
-    train_dataset = UnitDataSet(annotations, data_root, "train", train_transf, min_box_pixels)
+    train_dataset = UnitDataSet(
+        annotations, data_root, ["train"], train_transf, min_box_pixels=min_box_pixels
+    )
     batch_size = cfg.train.batch_size
     train_dataloader = t_data.DataLoader(train_dataset, shuffle=True, batch_size=batch_size)
 
-    test_dataset = UnitDataSet(annotations, data_root, "test", test_transf, min_box_pixels)
+    test_dataset = UnitDataSet(
+        annotations, data_root, ["test"], test_transf, min_box_pixels=min_box_pixels
+    )
     test_dataloader = t_data.DataLoader(test_dataset, shuffle=False, batch_size=batch_size)
 
     assert len(train_dataset.classes) == cfg.model.num_classes, (

@@ -6,6 +6,7 @@ Tracked files: this README and `samples/`.
 
 - `samples/*.png`: item icons (armor, shield, sword) that `scripts/check_pretrained_imagenet.py` classifies with the pretrained ImageNet model. Source: [OSARE Weapon Icons](https://opengameart.org/content/osare-weapon-icons) by blarumyrran, CC0 (`steel_armor.png`, `buckler.png`, `longsword.png`).
 - `samples/coco/`: one game screenshot with 3 COCO bounding boxes (`windmill`, `castle`, `house`), in the layout of a CVAT COCO 1.0 export. `tests/test_data.py` crops it with `UnitDataSet`. Source: `sample.png` of [Medieval RTS](https://kenney.nl/assets/medieval-rts) by Kenney, CC0.
+- `samples/coco_episodes/`: 4 screenshots, one per episode folder, with 7 COCO bounding boxes. Each box has a category and a `player_color` attribute. `episode_4` has no boxes. `tests/test_data.py` selects folders, labels and classes from it with `UnitDataSet`. The screenshots are cut from the image in `samples/coco/`.
 
 ## Data folder
 

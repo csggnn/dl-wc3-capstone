@@ -3,8 +3,9 @@
 import json
 import math
 import pathlib
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from typing import Any, Literal
 
 import PIL.Image
 import torch
@@ -48,12 +49,64 @@ class Sample:
     name: str
 
 
-class UnitDataSet(t_data.Dataset):
-    """Bounding boxes of one split, cropped from their screenshot when loaded.
+Target = Literal["unit_type", "player_color"]
 
-    `images` holds one folder per split. The folder that holds a screenshot names its split.
-    Class ids index the COCO category names in alphabetical order. Every category is a class
-    in every split. Boxes whose crop has fewer than `min_box_pixels` pixels are skipped.
+# Class that pools the labels outside the selected classes.
+OTHER = "other"
+# Label of a unit that the labeler could not identify. It is not pooled into `OTHER`.
+UNKNOWN = "unknown"
+
+
+def read_labels(coco: dict[str, Any], target: Target) -> dict[int, str]:
+    """Label of each annotation of a COCO file, by annotation id.
+
+    The label is the category name for `unit_type`, and the `player_color` attribute for
+    `player_color`.
+    """
+    if target == "unit_type":
+        names = {c["id"]: c["name"] for c in coco["categories"]}
+        return {a["id"]: names[a["category_id"]] for a in coco["annotations"]}
+    if target == "player_color":
+        labels = {a["id"]: a.get("attributes", {}).get(target) for a in coco["annotations"]}
+        missing = sum(label is None for label in labels.values())
+        if missing:
+            raise ValueError(f"{missing} annotations have no {target} attribute")
+        return labels
+    raise ValueError(f"unknown target: {target!r}")
+
+
+def select_classes(
+    available: Iterable[str], classes: Sequence[str] | None, other: bool
+) -> list[str]:
+    """Class names in class id order.
+
+    `classes` keeps its order. None selects every name of `available`, in alphabetical order.
+    `other` adds the class `OTHER` at the end.
+    """
+    names = set(available)
+    if classes is None:
+        if other:
+            raise ValueError(f"the class {OTHER!r} requires a list of classes")
+        return sorted(names)
+    if len(set(classes)) != len(classes):
+        raise ValueError("duplicate names in classes")
+    if missing := sorted(set(classes) - names):
+        raise ValueError(f"classes not in the annotation file: {missing}")
+    if other and OTHER in classes:
+        raise ValueError(f"{OTHER!r} is both a selected class and the pooled class")
+    return [*classes, OTHER] if other else list(classes)
+
+
+class UnitDataSet(t_data.Dataset):
+    """Bounding boxes of the screenshots in `folders`, cropped when loaded.
+
+    `images` holds one level of folders. `folders` names those that belong to the dataset.
+    `target` selects the label to predict. `classes` and `other` define the classes, see
+    `select_classes`. The classes do not depend on `folders`.
+
+    A box whose label is not in `classes` is skipped. With `other`, it gets the class `OTHER`,
+    except for the label `UNKNOWN`, which is skipped.
+    Boxes whose crop has fewer than `min_box_pixels` pixels are skipped.
     Samples follow the order of the annotations in the COCO file.
     """
 
@@ -61,22 +114,33 @@ class UnitDataSet(t_data.Dataset):
         self,
         annotations: pathlib.Path,
         images: pathlib.Path,
-        split: str,
+        folders: Sequence[str],
         transform: Callable[[PIL.Image.Image], torch.Tensor],
+        *,
+        target: Target = "unit_type",
+        classes: Sequence[str] | None = None,
+        other: bool = False,
         min_box_pixels: int = 0,
     ) -> None:
         super().__init__()
+        if missing := [f for f in folders if not (images / f).is_dir()]:
+            raise ValueError(f"folders not in {images}: {missing}")
         self._transform = transform
         coco = json.loads(annotations.read_text())
 
-        self.classes: list[str] = sorted(c["name"] for c in coco["categories"])
-        class_ids = {c["id"]: self.classes.index(c["name"]) for c in coco["categories"]}
+        labels = read_labels(coco, target)
+        # Categories without boxes are classes too.
+        available = (
+            [c["name"] for c in coco["categories"]] if target == "unit_type" else labels.values()
+        )
+        self.classes: list[str] = select_classes(available, classes, other)
+        class_ids = {name: i for i, name in enumerate(self.classes)}
 
         paths: dict[int, pathlib.Path] = {}
         sizes: dict[int, tuple[int, int]] = {}
         for im in coco["images"]:
             path = find_image(images, im["file_name"])
-            if path.parent.name == split:
+            if path.parent.name in folders:
                 paths[im["id"]] = path
                 with PIL.Image.open(path) as image:
                     sizes[im["id"]] = image.size
@@ -86,13 +150,16 @@ class UnitDataSet(t_data.Dataset):
             image_id = ann["image_id"]
             if image_id not in paths:
                 continue
+            label = labels[ann["id"]]
+            if other and label not in class_ids and label != UNKNOWN:
+                label = OTHER
+            if label not in class_ids:
+                continue
             box = crop_box(ann["bbox"], *sizes[image_id])
             if box_pixels(box) < min_box_pixels:
                 continue
             path = paths[image_id]
-            self._samples.append(
-                Sample(path, box, class_ids[ann["category_id"]], f"{path.stem}_{ann['id']}")
-            )
+            self._samples.append(Sample(path, box, class_ids[label], f"{path.stem}_{ann['id']}"))
 
     def __len__(self) -> int:
         return len(self._samples)

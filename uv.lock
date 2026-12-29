@@ -1053,6 +1053,8 @@ dependencies = [
     { name = "mlflow" },
     { name = "onnx" },
     { name = "onnxruntime" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12' or (extra == 'group-15-dl-wc3-capstone-cpu' and extra == 'group-15-dl-wc3-capstone-cu130')" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12' or (extra == 'group-15-dl-wc3-capstone-cpu' and extra == 'group-15-dl-wc3-capstone-cu130')" },
     { name = "timm" },
     { name = "transformers" },
 ]
@@ -1080,6 +1082,7 @@ requires-dist = [
     { name = "mlflow", specifier = ">=3.18.1" },
     { name = "onnx", specifier = ">=1.23.2" },
     { name = "onnxruntime", specifier = ">=1.32.0" },
+    { name = "scipy", specifier = ">=1.17" },
     { name = "timm", specifier = ">=1.0.32" },
     { name = "transformers", specifier = ">=5.27.1" },
 ]

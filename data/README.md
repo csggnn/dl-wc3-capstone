@@ -21,6 +21,11 @@ dl-wc3-capstone-data/
 │   │   ├── test/<screenshot>.{png,jpg}
 │   │   └── annotations/
 │   │       └── instances_default.json
+│   ├── wc3_blh_full_001/               703 screenshots of YouTube videos
+│   │   ├── BLH_E01/ to BLH_E17/        one folder per episode
+│   │   ├── annotations/
+│   │   │   └── instances_default.json
+│   │   └── labeler/<batch>.json        reference labels for claude_labeler/
 │   └── archived/                       deprecated datasets used by earlier versions
 └── mlflow/
     ├── mlflow.db                       runs, parameters, metrics
@@ -28,6 +33,8 @@ dl-wc3-capstone-data/
 ```
 
 - `instances_default.json` holds the Unit bounding boxes of all screenshots, in COCO format.
+- The labels of `wc3_blh_full_001` come from `claude_labeler/`. A person reviewed `BLH_E01` and `BLH_E02`. The other episodes are not reviewed.
+- In `wc3_blh_full_001`, file names in `instances_default.json` have no episode folder.
 - In `src/dl_wc3_capstone/conf/t1_unit_classifier.yaml`, `data.root` points to `wc3_t1_screenshot_set_001` and `data.annotations` to its `instances_default.json`.
 - The folder that holds a screenshot, `train/` or `test/`, names the split of its boxes.
 

@@ -25,10 +25,17 @@ def config(*overrides: str) -> DictConfig:
 
 
 @pytest.mark.parametrize("dataset", ["blh_full_001", "t1_screenshots"])
-@pytest.mark.parametrize("target", ["unit_type", "player_color"])
-def test_every_config_combination_resolves(dataset: str, target: str) -> None:
+@pytest.mark.parametrize(
+    ("target", "label"),
+    [
+        ("unit_type", "unit_type"),
+        ("unit_type_16", "unit_type"),
+        ("player_color", "player_color"),
+    ],
+)
+def test_every_config_combination_resolves(dataset: str, target: str, label: str) -> None:
     cfg = config(f"dataset={dataset}", f"target={target}")
-    assert cfg.target.label == target
+    assert cfg.target.label == label
     assert cfg.mlflow.experiment == cfg.target.experiment
     assert cfg.dataset.annotations.startswith(cfg.data.dir)
     assert not set(cfg.dataset.train_folders) & set(cfg.dataset.test_folders)

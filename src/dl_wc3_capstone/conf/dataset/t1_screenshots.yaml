@@ -1,0 +1,19 @@
+# 11 gameplay screenshots with 8 Tier 1 Unit types and no player colors.
+# Run: `uv run train-unit-classifier dataset=t1_screenshots target.classes=null target.other=false
+#       train.batch_size=12 train.epochs=50`
+
+root: ${data.dir}/datasets/wc3_t1_screenshot_set_001
+# COCO file with the Unit bounding boxes of all screenshots.
+annotations: ${dataset.root}/annotations/instances_default.json
+# Folders of `root` in each split.
+test_folders: [test]
+train_folders: [train]
+# Boxes whose crop has fewer pixels are skipped.
+min_box_pixels: 1024
+
+# Random changes to training crops: the timm defaults. The keys are described in blh_full_001.yaml.
+augmentation:
+  scale: [0.08, 1.0]
+  ratio: [0.75, 1.3333333333333333]
+  hflip: 0.5
+  color_jitter: [0.4, 0.4, 0.4]

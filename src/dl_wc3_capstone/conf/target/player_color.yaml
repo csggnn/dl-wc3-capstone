@@ -1,0 +1,9 @@
+# Classification by player color: the `player_color` attribute of a box.
+
+label: player_color
+# MLflow experiment of this target.
+experiment: player-color-classifier
+# Add a class `other` for boxes with a label outside `classes`.
+other: false
+# Labels that are classes. `null` selects every label of the annotation file.
+classes: [blue, green, neutral, orange, pink, purple, red, teal, yellow]

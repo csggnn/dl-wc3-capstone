@@ -9,8 +9,8 @@ One of the four playable factions: Human, Orc, Night Elf, Undead.
 _Avoid_: Faction, side
 
 **Unit type**:
-A kind of trainable unit belonging to one Race.
-Named `<race code>_<unit>`, e.g. `OR_grunt`. Race codes: `HU` Human, `OR` Orc, `NE` Night Elf, `UD` Undead.
+A specific kind of unit that a player can control, including heroes, summoned units and neutral heroes.
+Named `<code>_<unit>`, e.g. `OR_grunt`. Codes: `HU` Human, `OR` Orc, `NE` Night Elf, `UD` Undead, `NU` neutral. `creep`, `critter` and `unknown` are labels, not Unit types.
 _Avoid_: Class, unit (when the kind is meant)
 
 **Tier**:

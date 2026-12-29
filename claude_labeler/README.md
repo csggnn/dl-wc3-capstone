@@ -39,10 +39,12 @@ The dataset folder holds the results:
 
 ```bash
 D=~/Projects/dl-wc3-capstone-data/datasets/wc3_blh_full_001
-B=claude_labeler/output/<batch>
+B=claude_labeler/output/my_batch
 R=claude_labeler/output/reference
 run() { uv run python claude_labeler/scripts/"$@"; }
 ```
+
+Replace `my_batch` with the name of the batch.
 
 The docstring of each script describes its arguments and file formats.
 
@@ -81,6 +83,7 @@ Heavy steps pause above 88 °C (`thermal.py`).
 - SAM boxes are often wrong when units overlap, when a spell effect covers the unit, and when the body is far from its bar. Bars of flying units can be 200 px or more away from the body.
 - Suggested types need a check. For `BLH_E03`, with the other episodes as reference, 117 of 157 suggestions match the final decision.
 - `needs_review` does not mark all wrong labels.
+- Type corrections made in CVAT are not copied to `labeler/<batch>.json`. Type suggestions use the types from before the review.
 
 ## Batch `blh_full_001`
 

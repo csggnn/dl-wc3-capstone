@@ -71,6 +71,14 @@ def best_type(
     return str(names[np.where(mask, score, -np.inf).argmax()]) + "?" * (not known)
 
 
+def check_codes(codes: dict[str, list[str]], names: np.ndarray) -> None:
+    """Raise ValueError for a code without a type in names."""
+    races = {t[:2] for t in names if t not in FREE}
+    for match, wanted in codes.items():
+        if unknown := set(wanted) - races:
+            raise ValueError(f"{match}: no reference types for {sorted(unknown)}")
+
+
 def cell(crop: np.ndarray, bar_id: int, title: str, color: str) -> Image.Image:
     im = Image.new("RGB", (CELL, CELL))
     im.paste(Image.fromarray(crop).resize((CELL - 2, CELL - 2), Image.Resampling.BICUBIC), (1, 1))
@@ -90,6 +98,7 @@ def main() -> None:
     keep = np.isin(old["ids"], list(types))
     known = np.array([types[i] for i in old["ids"][keep].tolist()])
     names, score = scores(old["f"][keep].astype(float), known, new["f"].astype(float))
+    check_codes(codes, names)
     images = new["im"]
     row = {i: k for k, i in enumerate(new["ids"].tolist())}
 

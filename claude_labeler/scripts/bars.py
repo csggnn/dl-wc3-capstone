@@ -58,8 +58,10 @@ def write_labels(path: pathlib.Path, labels: dict[str, list[Label]]) -> None:
 
 
 def save_sheets(cells: Sequence[Image.Image], cols: int, rows: int, prefix: pathlib.Path) -> None:
-    """Tile cells of one size into the images `<prefix>_<n>.jpg`."""
+    """Tile cells of one size into the images `<prefix>_<n>.jpg`. Existing ones are deleted."""
     prefix.parent.mkdir(parents=True, exist_ok=True)
+    for old in prefix.parent.glob(f"{prefix.name}_*.jpg"):
+        old.unlink()
     for n in range(0, len(cells), cols * rows):
         part = cells[n : n + cols * rows]
         w, h = part[0].size

@@ -5,6 +5,7 @@ Usage: export_unit_labels.py IMAGE_DIR BATCH_DIR
 Reads `health_bars.json`, `sam_boxes.json` and `labels.json`. A box set by hand replaces the SAM
 box. `cvat/` in BATCH_DIR receives `images.zip`, `instances_default.json` (COCO 1.0), `labels.json`
 (CVAT label constructor, raw format) and `previews/`. Images in the package have no subfolder.
+Existing previews are deleted.
 
 Each label has the attributes `player_color` and `needs_review`. `needs_review` is set for an
 uncertain label, a SAM box with an unusual size or a low score, a truncated health bar, and two
@@ -156,6 +157,8 @@ def main() -> None:
     }
     (out / "instances_default.json").write_text(json.dumps(coco))
     (out / "labels.json").write_text(json.dumps(label_constructor(types), indent=1))
+    for old in (out / "previews").glob("*.jpg"):
+        old.unlink()
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda j: preview(*j), jobs))
     with zipfile.ZipFile(out / "images.zip", "w", zipfile.ZIP_STORED) as z:

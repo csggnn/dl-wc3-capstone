@@ -5,6 +5,7 @@ Usage: set_boxes.py BATCH_DIR ID=LEFT,TOP,RIGHT,BOTTOM ...
 ID is a health bar id. Changes `labels.json`.
 """
 
+import math
 import pathlib
 import sys
 
@@ -17,7 +18,12 @@ def main() -> None:
     for arg in sys.argv[2:]:
         bar_id, _, values = arg.partition("=")
         box = [float(v) for v in values.split(",")]
-        if len(box) != 4 or box[0] >= box[2] or box[1] >= box[3]:
+        if (
+            len(box) != 4
+            or not all(map(math.isfinite, box))
+            or box[0] >= box[2]
+            or box[1] >= box[3]
+        ):
             sys.exit(f"invalid box: {arg}")
         boxes[int(bar_id)] = box
     labels = read_json(batch / "labels.json")

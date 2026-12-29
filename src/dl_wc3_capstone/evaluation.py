@@ -4,7 +4,7 @@ import csv
 import io
 import math
 import statistics
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import NamedTuple
 
 import matplotlib.pyplot as plt
@@ -77,14 +77,21 @@ def mean_f1(rows: Sequence[ClassMetrics]) -> float:
     return statistics.fmean(values) if values else math.nan
 
 
+def write_csv(rows: Iterable[Iterable[object]]) -> str:
+    """CSV text with one line per row. Fields with delimiters or quotes are quoted."""
+    text = io.StringIO()
+    csv.writer(text, lineterminator="\n").writerows(rows)
+    return text.getvalue()
+
+
 def metrics_csv(rows: Sequence[ClassMetrics]) -> str:
     """CSV table with one line per class. NaN is an empty field."""
 
     def field(value: float) -> str:
         return "" if math.isnan(value) else f"{value:.4f}"
 
-    lines = [f"{r.name},{r.samples},{field(r.recall)},{field(r.precision)}" for r in rows]
-    return "\n".join(["class,samples,recall,precision", *lines]) + "\n"
+    lines = [(r.name, r.samples, field(r.recall), field(r.precision)) for r in rows]
+    return write_csv([("class", "samples", "recall", "precision"), *lines])
 
 
 def read_metrics_csv(text: str) -> list[ClassMetrics]:
@@ -101,10 +108,8 @@ def read_metrics_csv(text: str) -> list[ClassMetrics]:
 
 def confusion_csv(matrix: np.ndarray, classes: Sequence[str]) -> str:
     """CSV table of a confusion matrix, with one line per true class."""
-    lines = [
-        ",".join([name, *map(str, row)]) for name, row in zip(classes, matrix.tolist(), strict=True)
-    ]
-    return "\n".join([",".join(["true_class", *classes]), *lines]) + "\n"
+    lines = [(name, *row) for name, row in zip(classes, matrix.tolist(), strict=True)]
+    return write_csv([("true_class", *classes), *lines])
 
 
 def confusion_figure(matrix: np.ndarray, classes: Sequence[str]) -> Figure:

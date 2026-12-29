@@ -1,3 +1,5 @@
+import csv
+import io
 import math
 import pathlib
 
@@ -73,6 +75,14 @@ def test_mean_f1_skips_other_and_classes_without_samples() -> None:
 def test_metrics_csv_round_trip() -> None:
     text = metrics_csv(class_metrics(MATRIX, CLASSES))
     assert metrics_csv(read_metrics_csv(text)) == text
+
+
+def test_csv_keeps_class_names_with_delimiters() -> None:
+    classes = ["castle", 'house, "large"', "tower"]
+    rows = read_metrics_csv(metrics_csv(class_metrics(MATRIX, classes)))
+    assert [r.name for r in rows] == classes
+    header = next(csv.reader(io.StringIO(confusion_csv(MATRIX, classes))))
+    assert header == ["true_class", *classes]
 
 
 def test_confusion_csv() -> None:

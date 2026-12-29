@@ -59,8 +59,8 @@ The docstring of each script describes its arguments and file formats.
 9. Build the labels: `run build_unit_labels.py $B`.
 10. Inspect the boxes: `run box_sheets.py $D $B <type> ...` for an overview, `run review_boxes.py $D $B <bar id> ...` for pixel rulers. Correct boxes with `run set_boxes.py $B <bar id>=<left>,<top>,<right>,<bottom> ...`.
 11. Export: `run export_unit_labels.py $D $B`. Inspect `$B/cvat/previews/`.
-12. Review in CVAT: create a task with `images.zip` and the labels of `labels.json` (Raw tab), and import `instances_default.json` as COCO 1.0. Export the reviewed task as COCO 1.0.
-13. Merge: `run merge_labels.py $D/annotations/instances_default.json <reviewed COCO file>`. Images that the dataset file already lists are skipped. The previous file is kept as a backup.
+12. Review in CVAT. One CVAT project holds the tasks of all batches. Add the labels of `labels.json` that the project does not have. Create a task in the project with `images.zip` and an empty subset, and import `instances_default.json` as COCO 1.0.
+13. Export the project, not the task, as COCO 1.0. Check that the export lists all images of `$D/annotations/instances_default.json`. Keep a copy of that file and replace it with the exported one.
 14. Copy `$B/labels.json` to `$D/labeler/<batch>.json`.
 
 Heavy steps pause above 88 °C (`thermal.py`).

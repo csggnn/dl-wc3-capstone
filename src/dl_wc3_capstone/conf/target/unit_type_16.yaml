@@ -6,7 +6,7 @@ experiment: unit-type-classifier
 # Add a class `other` for boxes with a label outside `classes`. Boxes labeled `unknown` are skipped.
 other: true
 # Labels that are classes. `null` selects every label of the annotation file.
-# A subset of the classes in unit_type.yaml. In wc3_blh_full_001, each label has at least 45
+# A subset of the classes in unit_type_34.yaml. In wc3_blh_full_001, each label has at least 45
 # training boxes and 9 test boxes with the split of blh_full_001.yaml.
 classes:
   - HU_archmage

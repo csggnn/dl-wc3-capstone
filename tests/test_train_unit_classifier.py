@@ -28,7 +28,7 @@ def config(*overrides: str) -> DictConfig:
 @pytest.mark.parametrize(
     ("target", "label"),
     [
-        ("unit_type", "unit_type"),
+        ("unit_type_34", "unit_type"),
         ("unit_type_16", "unit_type"),
         ("player_color", "player_color"),
     ],

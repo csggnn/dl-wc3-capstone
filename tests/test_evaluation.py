@@ -18,6 +18,7 @@ from dl_wc3_capstone.evaluation import (
     mean_f1,
     metrics_csv,
     prediction_grid,
+    read_metrics_csv,
 )
 
 EPISODES = pathlib.Path(__file__).resolve().parent.parent / "data" / "samples" / "coco_episodes"
@@ -67,6 +68,11 @@ def test_mean_f1_skips_other_and_classes_without_samples() -> None:
         ClassMetrics("other", 5, 0.1, 0.1),
     ]
     assert mean_f1(rows) == pytest.approx((2 / 3 + 1) / 2)
+
+
+def test_metrics_csv_round_trip() -> None:
+    text = metrics_csv(class_metrics(MATRIX, CLASSES))
+    assert metrics_csv(read_metrics_csv(text)) == text
 
 
 def test_confusion_csv() -> None:

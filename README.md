@@ -17,6 +17,7 @@ One-time setup:
 Commands:
 - Run: `uv run train-unit-classifier`. Trains the Head on the Unit crops of the `train` screenshots, evaluates on the `test` screenshots after each epoch, and logs the run to MLflow. Needs the MLflow server. Settings are in `src/dl_wc3_capstone/conf/t1_unit_classifier.yaml`. Hydra overrides follow the command, e.g. `uv run train-unit-classifier train.epochs=10 mlflow.log_model=true`.
 - MLflow server: `uv run python scripts/mlflow_server.py`. One server for all worktrees, at `mlflow.tracking_uri` (http://localhost:5000). Stores runs in `<data folder>/mlflow/`.
+- Compare runs: `uv run python scripts/compare_runs.py <run id> <run id>`. Prints the test F1 of each class that the runs share, and the mean. Needs the MLflow server.
 - All local checks: `uvx pre-commit run --all-files`
 - Tests: `uv run pytest`
 - Type checker: `uv run pyright`

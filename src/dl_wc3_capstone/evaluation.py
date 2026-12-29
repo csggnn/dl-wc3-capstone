@@ -1,5 +1,7 @@
 """Metrics and plots of the predictions on one dataset split."""
 
+import csv
+import io
 import math
 import statistics
 from collections.abc import Sequence
@@ -83,6 +85,18 @@ def metrics_csv(rows: Sequence[ClassMetrics]) -> str:
 
     lines = [f"{r.name},{r.samples},{field(r.recall)},{field(r.precision)}" for r in rows]
     return "\n".join(["class,samples,recall,precision", *lines]) + "\n"
+
+
+def read_metrics_csv(text: str) -> list[ClassMetrics]:
+    """Read a table written by `metrics_csv`."""
+
+    def value(field: str) -> float:
+        return float(field) if field else math.nan
+
+    return [
+        ClassMetrics(r["class"], int(r["samples"]), value(r["recall"]), value(r["precision"]))
+        for r in csv.DictReader(io.StringIO(text))
+    ]
 
 
 def confusion_csv(matrix: np.ndarray, classes: Sequence[str]) -> str:

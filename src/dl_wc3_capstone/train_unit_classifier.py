@@ -1,6 +1,7 @@
 """Trains the Head to classify Unit crops by Unit type or player color, and logs to MLflow."""
 
 import pathlib
+import subprocess
 from collections.abc import Callable, Iterable
 from typing import Any
 
@@ -14,6 +15,7 @@ import timm.data
 import torch
 import torch.optim
 import torch.utils.data as t_data
+from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig, OmegaConf
 from timm.data.config import resolve_data_config
 from torchvision.transforms import Compose
@@ -199,6 +201,26 @@ def evaluate(
     return loss_sum / len(results), results
 
 
+def git_tags() -> dict[str, str]:
+    """MLflow tags with the commit of the code. Empty outside a git repository.
+
+    The tag `git.uncommitted_changes` is `true` when the working tree differs from the commit.
+    """
+
+    def git(*args: str) -> str:
+        command = ["git", "-C", str(pathlib.Path(__file__).parent), *args]
+        return subprocess.run(command, capture_output=True, text=True, check=True).stdout.strip()
+
+    try:
+        commit, changes = git("rev-parse", "HEAD"), git("status", "--porcelain")
+    except (OSError, subprocess.CalledProcessError):
+        return {}
+    return {
+        "mlflow.source.git.commit": commit,
+        "git.uncommitted_changes": str(bool(changes)).lower(),
+    }
+
+
 def log_grids(results: list[evaluation.Prediction], dataset: UnitDataSet) -> None:
     """Log prediction grids to the Artifacts tab of the active run."""
     mistakes = [r for r in results if r.true_id != r.pred_id]
@@ -271,7 +293,9 @@ def main(cfg: DictConfig) -> None:
     optimizer = torch.optim.AdamW(params=model.get_classifier().parameters(), lr=cfg.train.lr)
 
     mlflow.set_experiment(cfg.mlflow.experiment)
-    with mlflow.start_run():
+    choices = HydraConfig.get().runtime.choices
+    run_name = f"{choices['target']}-{choices['dataset']}"
+    with mlflow.start_run(run_name=run_name, tags=git_tags()):
         mlflow.log_params(flatten(OmegaConf.to_container(cfg, resolve=True)))
         mlflow.log_dict(counts, "class_counts.json")
 

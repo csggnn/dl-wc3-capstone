@@ -17,9 +17,11 @@ import torch.utils.data as t_data
 from matplotlib.figure import Figure
 from omegaconf import DictConfig, OmegaConf
 from timm.data.config import resolve_data_config
+from torchvision.transforms import Compose
 
 from dl_wc3_capstone.data import UnitDataSet
 
+# Turns a Unit crop into an input tensor of the model.
 Transform = Callable[[PIL.Image.Image], torch.Tensor]
 
 
@@ -81,39 +83,85 @@ def flatten(tree: object, prefix: str = "") -> dict[str, object]:
 def build_transforms(
     preprocessing: dict[str, Any], augmentation: DictConfig
 ) -> tuple[Transform, Transform]:
-    """Training and test transforms of a model with the timm data config `preprocessing`.
+    """Build the functions that turn a Unit crop into an input tensor of the model.
 
-    `augmentation` applies to the training transform.
+    Args:
+        preprocessing: Input settings of the pretrained model, from timm's
+            `resolve_data_config`
+        augmentation: Limits of the random changes, `dataset.augmentation` in the config.
+
+    Returns:
+        The training transform and the test transform.
     """
-    options: Any = OmegaConf.to_container(augmentation, resolve=True)
     create_transform = timm.data.transforms_factory.create_transform
-    train_transform: Any = create_transform(**preprocessing, is_training=True, **options)
-    test_transform: Any = create_transform(**preprocessing, is_training=False)
+    train_transform = create_transform(
+        **preprocessing,
+        is_training=True,
+        scale=tuple(augmentation.scale),
+        ratio=tuple(augmentation.ratio),
+        hflip=augmentation.hflip,
+        color_jitter=tuple(augmentation.color_jitter),
+    )
+    test_transform = create_transform(**preprocessing, is_training=False)
+    # The return type of `create_transform` depends on its arguments.
+    assert isinstance(train_transform, Compose)
+    assert isinstance(test_transform, Compose)
     return train_transform, test_transform
 
 
 def build_datasets(
-    cfg: DictConfig, train_transform: Transform, test_transform: Transform
+    dataset: DictConfig,
+    target: DictConfig,
+    train_transform: Transform,
+    test_transform: Transform,
 ) -> tuple[UnitDataSet, UnitDataSet]:
-    """Training and test datasets of `cfg.dataset` with the labels of `cfg.target`."""
-    train_folders = list(cfg.dataset.train_folders)
-    test_folders = list(cfg.dataset.test_folders)
+    """Build the training and test datasets.
+
+    Args:
+        dataset: Images, annotations and split, `dataset` in the config.
+        target: Label to predict and its classes, `target` in the config.
+        train_transform: Transform of the training crops.
+        test_transform: Transform of the test crops.
+    """
+    train_folders = list(dataset.train_folders)
+    test_folders = list(dataset.test_folders)
     if shared := sorted(set(train_folders) & set(test_folders)):
         raise ValueError(f"folders in both splits: {shared}")
 
     def build(folders: list[str], transform: Transform) -> UnitDataSet:
         return UnitDataSet(
-            pathlib.Path(cfg.dataset.annotations),
-            pathlib.Path(cfg.dataset.root),
+            pathlib.Path(dataset.annotations),
+            pathlib.Path(dataset.root),
             folders,
             transform,
-            target=cfg.target.label,
-            classes=None if cfg.target.classes is None else list(cfg.target.classes),
-            other=cfg.target.other,
-            min_box_pixels=cfg.dataset.min_box_pixels,
+            target=target.label,
+            classes=None if target.classes is None else list(target.classes),
+            other=target.other,
+            min_box_pixels=dataset.min_box_pixels,
         )
 
     return build(train_folders, train_transform), build(test_folders, test_transform)
+
+
+def build_head_classifier(name: str, num_classes: int) -> timm.models.VisionTransformer:
+    """Build a pretrained model with a new Head and a frozen Backbone.
+
+    Args:
+        name: timm name of a VisionTransformer with pretrained weights.
+        num_classes: Number of outputs of the Head.
+
+    Returns:
+        The model on the CPU. The parameters of the Head are the ones with `requires_grad`.
+    """
+    # `num_classes` replaces the pretrained Head with a randomly initialised one.
+    model = timm.create_model(name, pretrained=True, num_classes=num_classes)
+    assert isinstance(model, timm.models.VisionTransformer)
+    for p in model.parameters():
+        p.requires_grad = False
+    for p in model.get_classifier().parameters():
+        p.requires_grad = True
+    # eval() and train() do not change requires_grad.
+    return model
 
 
 def print_class_counts(counts: dict[str, dict[str, int]]) -> None:
@@ -216,7 +264,7 @@ def main(cfg: DictConfig) -> None:
     print(f"input preprocessing: {preprocessing}")
 
     transforms = build_transforms(preprocessing, cfg.dataset.augmentation)
-    train_dataset, test_dataset = build_datasets(cfg, *transforms)
+    train_dataset, test_dataset = build_datasets(cfg.dataset, cfg.target, *transforms)
     counts = {"train": train_dataset.class_counts(), "test": test_dataset.class_counts()}
     print_class_counts(counts)
 
@@ -229,17 +277,8 @@ def main(cfg: DictConfig) -> None:
     train_loader = t_data.DataLoader(train_dataset, shuffle=True, **loader_options)
     test_loader = t_data.DataLoader(test_dataset, shuffle=False, **loader_options)
 
-    # `num_classes` replaces the pretrained Head with a randomly initialised one.
     num_classes = len(train_dataset.classes)
-    model = timm.create_model(cfg.model.name, pretrained=True, num_classes=num_classes)
-    assert isinstance(model, timm.models.VisionTransformer)
-    model = model.to(device)
-
-    for p in model.parameters():
-        p.requires_grad = False
-    for p in model.get_classifier().parameters():
-        p.requires_grad = True
-    # eval() and train() do not change requires_grad.
+    model = build_head_classifier(cfg.model.name, num_classes).to(device)
 
     loss_fn = torch.nn.CrossEntropyLoss()
     optimizer = torch.optim.AdamW(params=model.get_classifier().parameters(), lr=cfg.train.lr)

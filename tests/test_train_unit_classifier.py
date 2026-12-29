@@ -1,18 +1,12 @@
 import pathlib
 
-import matplotlib.pyplot as plt
 import PIL.Image
 import pytest
 import torchvision.transforms.functional as tf
 from hydra import compose, initialize_config_module
 from omegaconf import DictConfig
 
-from dl_wc3_capstone.train_unit_classifier import (
-    Prediction,
-    build_datasets,
-    build_transforms,
-    prediction_grid,
-)
+from dl_wc3_capstone.train_unit_classifier import build_datasets, build_transforms
 
 EPISODES = pathlib.Path(__file__).resolve().parent.parent / "data" / "samples" / "coco_episodes"
 # Overrides that select the committed sample set.
@@ -65,13 +59,3 @@ def test_transforms_return_the_model_input_size() -> None:
     image = PIL.Image.new("RGB", (50, 70))
     for transform in build_transforms(PREPROCESSING, config().dataset.augmentation):
         assert transform(image).shape == (3, 32, 32)
-
-
-def test_prediction_grid_limits_the_cells() -> None:
-    cfg = config(*SAMPLE, "target.classes=null", "target.other=false")
-    train, _ = build_datasets(cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor)
-    results = [Prediction(i, 0, 0) for i in range(len(train))]
-    fig = prediction_grid(results, train, cols=2, max_cells=2)
-    titles = [ax.get_title().splitlines()[0] for ax in fig.axes]
-    plt.close(fig)
-    assert titles == [train.name(0), train.name(2)]

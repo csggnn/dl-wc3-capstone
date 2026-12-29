@@ -1,8 +1,8 @@
 """Trains the Head to classify Unit crops by Unit type or player color, and logs to MLflow."""
 
 import pathlib
-from collections.abc import Callable
-from typing import Any, NamedTuple
+from collections.abc import Callable, Iterable
+from typing import Any
 
 import hydra
 import matplotlib.pyplot as plt
@@ -14,53 +14,15 @@ import timm.data
 import torch
 import torch.optim
 import torch.utils.data as t_data
-from matplotlib.figure import Figure
 from omegaconf import DictConfig, OmegaConf
 from timm.data.config import resolve_data_config
 from torchvision.transforms import Compose
 
+from dl_wc3_capstone import evaluation
 from dl_wc3_capstone.data import UnitDataSet
 
 # Turns a Unit crop into an input tensor of the model.
 Transform = Callable[[PIL.Image.Image], torch.Tensor]
-
-
-class Prediction(NamedTuple):
-    """True and predicted class id of sample `sample_index` of a `UnitDataSet`."""
-
-    sample_index: int
-    true_id: int
-    pred_id: int
-
-
-def prediction_grid(
-    results: list[Prediction], dataset: UnitDataSet, cols: int = 6, max_cells: int = 60
-) -> Figure:
-    """Plot crops of `dataset` with their true and predicted classes.
-
-    One cell per result. More than `max_cells` results are reduced to `max_cells` results at
-    even distances in the list. Each cell shows the crop, the sample name, and the true and
-    predicted class. The cell title is green for a correct prediction and red for a wrong one.
-
-    Returns:
-        The figure. The caller closes it.
-    """
-    if len(results) > max_cells:
-        results = [results[i * len(results) // max_cells] for i in range(max_cells)]
-    classes = dataset.classes
-    rows = max(1, (len(results) + cols - 1) // cols)
-    fig, axes = plt.subplots(rows, cols, figsize=(3 * cols, 3 * rows), squeeze=False)
-    for ax in axes.flat:
-        ax.axis("off")
-    for ax, (index, true_id, pred_id) in zip(axes.flat[: len(results)], results, strict=True):
-        ax.imshow(dataset.crop(index))
-        ax.set_title(
-            f"{dataset.name(index)}\ntrue: {classes[true_id]}\npred: {classes[pred_id]}",
-            color="green" if true_id == pred_id else "red",
-            fontsize=8,
-        )
-    fig.tight_layout()
-    return fig
 
 
 def flatten(tree: object, prefix: str = "") -> dict[str, object]:
@@ -164,13 +126,27 @@ def build_head_classifier(name: str, num_classes: int) -> timm.models.VisionTran
     return model
 
 
-def print_class_counts(counts: dict[str, dict[str, int]]) -> None:
-    """Print the samples of each class in each split. Classes without samples are marked."""
-    print(f"{'class':<24}" + "".join(f"{split:>8}" for split in counts))
-    for name in next(iter(counts.values())):
-        row = [split_counts[name] for split_counts in counts.values()]
-        mark = "" if all(row) else "  <- empty"
-        print(f"{name:<24}" + "".join(f"{n:>8}" for n in row) + mark)
+def print_class_counts(title: str, counts: dict[str, dict[str, int]]) -> None:
+    """Print a table of the samples of each class in each split, with a row of totals.
+
+    Args:
+        title: Line above the table.
+        counts: Samples per class name, for each split. All splits have the same classes.
+    """
+    names = list(next(iter(counts.values())))
+    width = max(len(name) for name in [*names, "class", "total"])
+
+    def line(name: str, cells: Iterable[object], note: str = "") -> str:
+        return f"{name:<{width}}" + "".join(f"{cell!s:>8}" for cell in cells) + note
+
+    header = line("class", counts)
+    rule = "-" * len(header)
+    print(f"\n{title}", rule, header, rule, sep="\n")
+    for name in names:
+        empty = [split for split, samples in counts.items() if not samples[name]]
+        note = f"  no {' or '.join(empty)} samples" if empty else ""
+        print(line(name, (samples[name] for samples in counts.values()), note))
+    print(rule, line("total", (sum(samples.values()) for samples in counts.values())), "", sep="\n")
 
 
 def train_epoch(
@@ -206,11 +182,11 @@ def evaluate(
     loader: t_data.DataLoader,
     loss_fn: torch.nn.Module,
     device: torch.device,
-) -> tuple[float, list[Prediction]]:
+) -> tuple[float, list[evaluation.Prediction]]:
     """Returns the mean loss and one prediction per sample, in the order of `loader`."""
     model.eval()
     loss_sum = 0.0
-    results: list[Prediction] = []
+    results: list[evaluation.Prediction] = []
     with torch.no_grad():
         for images, lab_ids, indices in loader:
             images = images.to(device)
@@ -219,19 +195,30 @@ def evaluate(
             loss_sum += loss_fn(logits, lab_ids).item() * len(lab_ids)
             preds = logits.argmax(dim=1)
             rows = zip(indices.tolist(), lab_ids.tolist(), preds.tolist(), strict=True)
-            results += [Prediction(*row) for row in rows]
+            results += [evaluation.Prediction(*row) for row in rows]
     return loss_sum / len(results), results
 
 
-def log_grids(results: list[Prediction], dataset: UnitDataSet) -> None:
+def log_grids(results: list[evaluation.Prediction], dataset: UnitDataSet) -> None:
     """Log prediction grids to the Artifacts tab of the active run."""
     mistakes = [r for r in results if r.true_id != r.pred_id]
     print(f"test mistakes: {len(mistakes)} / {len(results)}")
     for name, rows in {"test_predictions": results, "test_mistakes": mistakes}.items():
         if rows:
-            fig = prediction_grid(rows, dataset)
+            fig = evaluation.prediction_grid(rows, dataset)
             mlflow.log_figure(fig, f"{name}.png")
             plt.close(fig)
+
+
+def log_class_metrics(results: list[evaluation.Prediction], classes: list[str]) -> None:
+    """Log the metrics of each class and the confusion matrix to the active run."""
+    matrix = evaluation.confusion_matrix(results, len(classes))
+    metrics = evaluation.class_metrics(matrix, classes)
+    mlflow.log_text(evaluation.metrics_csv(metrics), "test_class_metrics.csv")
+    mlflow.log_text(evaluation.confusion_csv(matrix, classes), "test_confusion_matrix.csv")
+    fig = evaluation.confusion_figure(matrix, classes)
+    mlflow.log_figure(fig, "test_confusion_matrix.png")
+    plt.close(fig)
 
 
 def log_model(model: torch.nn.Module, input_size: tuple[int, ...]) -> None:
@@ -266,7 +253,7 @@ def main(cfg: DictConfig) -> None:
     transforms = build_transforms(preprocessing, cfg.dataset.augmentation)
     train_dataset, test_dataset = build_datasets(cfg.dataset, cfg.target, *transforms)
     counts = {"train": train_dataset.class_counts(), "test": test_dataset.class_counts()}
-    print_class_counts(counts)
+    print_class_counts(f"Samples per class ({cfg.target.label})", counts)
 
     loader_options: dict[str, Any] = {
         "batch_size": cfg.train.batch_size,
@@ -288,22 +275,28 @@ def main(cfg: DictConfig) -> None:
         mlflow.log_params(flatten(OmegaConf.to_container(cfg, resolve=True)))
         mlflow.log_dict(counts, "class_counts.json")
 
-        results: list[Prediction] = []
+        results: list[evaluation.Prediction] = []
         for epoch in range(cfg.train.epochs):
             train_loss, train_acc = train_epoch(model, train_loader, loss_fn, optimizer, device)
-            mlflow.log_metrics({"train_loss": train_loss, "train_acc": train_acc}, step=epoch)
-            print(f"epoch {epoch}: train loss {train_loss:.3f}, train acc {train_acc:.2%}")
-
             test_loss, results = evaluate(model, test_loader, loss_fn, device)
-            test_acc = sum(r.true_id == r.pred_id for r in results) / len(results)
-            mlflow.log_metrics({"test_loss": test_loss, "test_acc": test_acc}, step=epoch)
-            print(f"epoch {epoch}: test loss {test_loss:.3f}, test acc {test_acc:.2%}")
+            matrix = evaluation.confusion_matrix(results, num_classes)
+            class_metrics = evaluation.class_metrics(matrix, test_dataset.classes)
+            metrics = {
+                "train_loss": train_loss,
+                "train_acc": train_acc,
+                "test_loss": test_loss,
+                "test_acc": evaluation.accuracy(matrix),
+                "test_balanced_acc": evaluation.balanced_accuracy(matrix),
+                "test_mean_f1": evaluation.mean_f1(class_metrics),
+            }
+            mlflow.log_metrics(metrics, step=epoch)
+            print(f"epoch {epoch}: " + ", ".join(f"{k} {v:.3f}" for k, v in metrics.items()))
 
+        log_class_metrics(results, test_dataset.classes)
         log_grids(results, test_dataset)
         if cfg.mlflow.log_model:
             log_model(model, preprocessing["input_size"])
 
-    # TODO: confusion matrix of the last evaluation.
     # TODO: ONNX export with torch.onnx.export. Check its outputs against PyTorch's
     #       with onnxruntime.
 

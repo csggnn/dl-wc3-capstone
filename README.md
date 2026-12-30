@@ -26,7 +26,8 @@ Commands:
   `uvx pre-commit run ruff-format-fix --hook-stage manual --all-files`
 
 Layout:
-- `src/dl_wc3_capstone/train_unit_classifier.py`: entry point.
+- `src/dl_wc3_capstone/unit_classifier/training.py`: entry point of training.
+- `src/dl_wc3_capstone/unit_classifier/model_store.py`: stores classifiers in MLflow and loads them.
 - `src/dl_wc3_capstone/conf/base.yaml`: Hydra config shared by all models and the MLflow server.
 - `src/dl_wc3_capstone/conf/unit_classifier.yaml`: Hydra config of the Unit classifier. `conf/dataset/` holds the datasets with their split, `conf/target/` the labels to predict and their classes.
 - `scripts/mlflow_server.py`: starts the MLflow server with settings from the Hydra config.

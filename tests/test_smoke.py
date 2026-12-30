@@ -1,10 +1,10 @@
 from hydra import compose, initialize_config_module
 
-import dl_wc3_capstone.train_unit_classifier
+import dl_wc3_capstone.unit_classifier.training
 
 
 def test_main_imports() -> None:
-    assert callable(dl_wc3_capstone.train_unit_classifier.main)
+    assert callable(dl_wc3_capstone.unit_classifier.training.main)
 
 
 def test_base_config_loads() -> None:

@@ -6,7 +6,7 @@ import torchvision.transforms.functional as tf
 from hydra import compose, initialize_config_module
 from omegaconf import DictConfig
 
-from dl_wc3_capstone.train_unit_classifier import build_datasets, build_transforms
+from dl_wc3_capstone.unit_classifier.training import build_datasets, build_transforms
 
 EPISODES = pathlib.Path(__file__).resolve().parent.parent / "data" / "samples" / "coco_episodes"
 # Overrides that select the committed sample set.

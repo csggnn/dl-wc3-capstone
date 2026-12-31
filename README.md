@@ -16,6 +16,7 @@ One-time setup:
 
 Commands:
 - Run: `uv run train-unit-classifier`. Trains the Head on the Unit crops of the training folders, evaluates on the test folders after each epoch, and logs the run to MLflow. Needs the MLflow server. Settings are in `src/dl_wc3_capstone/conf/unit_classifier.yaml`. `dataset=<name>` and `target=<name>` select a file in `conf/dataset/` and `conf/target/`, e.g. `target=unit_type_16`. The default dataset is `blh_full_001`. The command for the Tier 1 screenshots is in `conf/dataset/t1_screenshots.yaml`. Hydra overrides follow the command, e.g. `uv run train-unit-classifier train.epochs=10 mlflow.log_model=true`.
+- Inference: `uv run run-unit-classifier model_uri=models:/m-<id> image=<path>`. Prints the most probable classes of an image. `'boxes=[[x,y,w,h],...]'` classifies crops of the image. Runs on the CPU. Training prints the URI of the model when `mlflow.log_model=true`. Needs the MLflow server. Settings are in `src/dl_wc3_capstone/conf/unit_classifier_inference.yaml`.
 - MLflow server: `uv run python scripts/mlflow_server.py`. One server for all worktrees, at `mlflow.tracking_uri` (http://localhost:5000). Stores runs in `<data folder>/mlflow/`.
 - Compare runs: `uv run python scripts/compare_runs.py <run id> <run id>`. Prints the test F1 of each class that the runs share, and the mean. The class `other` is left out. The runs must have the same test set. Needs the MLflow server.
 - All local checks: `uvx pre-commit run --all-files`
@@ -26,9 +27,12 @@ Commands:
   `uvx pre-commit run ruff-format-fix --hook-stage manual --all-files`
 
 Layout:
-- `src/dl_wc3_capstone/train_unit_classifier.py`: entry point.
+- `src/dl_wc3_capstone/unit_classifier/training.py`: entry point of training.
+- `src/dl_wc3_capstone/unit_classifier/inference.py`: entry point of inference.
+- `src/dl_wc3_capstone/unit_classifier/model_store.py`: stores classifiers in MLflow and loads them.
 - `src/dl_wc3_capstone/conf/base.yaml`: Hydra config shared by all models and the MLflow server.
 - `src/dl_wc3_capstone/conf/unit_classifier.yaml`: Hydra config of the Unit classifier. `conf/dataset/` holds the datasets with their split, `conf/target/` the labels to predict and their classes.
+- `src/dl_wc3_capstone/conf/unit_classifier_inference.yaml`: Hydra config of Unit classifier inference. `model_uri` selects the stored model.
 - `scripts/mlflow_server.py`: starts the MLflow server with settings from the Hydra config.
 - `scripts/check_pretrained_imagenet.py`: shows the top 3 ImageNet classes of the pretrained model for each image in `data/samples/`. Run: `uv run python scripts/check_pretrained_imagenet.py`.
 - `claude_labeler/`: labels Unit boxes, types and player colors from health bars, with SAM 2.1 and Claude. Procedure in `claude_labeler/README.md`.

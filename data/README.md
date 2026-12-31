@@ -26,7 +26,7 @@ dl-wc3-capstone-data/
 │   │   ├── BLH_E01/ to BLH_E61/        one folder per episode
 │   │   ├── annotations/
 │   │   │   └── instances_default.json
-│   │   └── labeler/<batch>.json        reference labels for claude_labeler/
+│   │   └── labeler/labels.json         reference labels for claude_labeler/
 │   ├── wc3_blh_incoming/               2560x960 screenshots without labels, BLH_E32/ and BLH_E38/
 │   ├── wc3_blh_1080p_001/              1920x720 screenshots without labels, BLH_E52/ to BLH_E59/
 │   └── archived/                       deprecated datasets used by earlier versions

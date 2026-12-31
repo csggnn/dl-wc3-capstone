@@ -17,7 +17,7 @@ Requires a CUDA GPU. SAM 2.1 and DINOv2 download from the Hugging Face Hub on fi
 
 A batch is one labeling run. It covers new episodes, or new images of existing episodes.
 
-`claude_labeler/output/<batch>/` holds the working files. It is not committed.
+`labeler_batches/<batch>/` in the data folder holds the working files.
 
 | File | Content |
 |---|---|
@@ -33,14 +33,14 @@ A batch is one labeling run. It covers new episodes, or new images of existing e
 
 The dataset folder holds the results:
 - `annotations/instances_default.json`: labels of all images, in COCO format.
-- `labeler/<batch>.json`: copy of `labels.json`. It is the reference for type suggestions.
+- `labeler/labels.json`: health bars, types and colors of all labeled images. It is the reference for type suggestions.
 
 ## Procedure
 
 ```bash
 D=~/Projects/dl-wc3-capstone-data/datasets/wc3_blh_full_001
-B=claude_labeler/output/my_batch
-R=claude_labeler/output/reference
+B=~/Projects/dl-wc3-capstone-data/labeler_batches/my_batch
+R=~/Projects/dl-wc3-capstone-data/labeler_batches/reference
 run() { uv run python claude_labeler/scripts/"$@"; }
 ```
 
@@ -53,7 +53,7 @@ The docstring of each script describes its arguments and file formats.
 3. Fit the boxes: `run fit_boxes.py $D $B`. An interrupted run resumes.
 4. Embed the units: `run embed_units.py $D $B`.
 5. Build the reference from the labeled images: `run find_health_bars.py $D $R`, then `run embed_units.py $D $R`.
-6. Suggest types: `run suggest_types.py $B $R $D/labeler E18_M1=HU,OR,NU ...`, with the Unit type codes that occur in each match.
+6. Suggest types: `run suggest_types.py $B $R $D/labeler/labels.json E18_M1=HU,OR,NU ...`, with the Unit type codes that occur in each match.
 7. Inspect every cell of `$B/sheets/`. Write the decisions to `$B/types.txt`, starting from `suggested_types.txt`. `run unit_types.py $B` lists bars without a decision.
 8. Write the player colors to `$B/colors.json`. Format: docstring of `build_unit_labels.py`.
 9. Build the labels: `run build_unit_labels.py $B`.
@@ -61,7 +61,7 @@ The docstring of each script describes its arguments and file formats.
 11. Export: `run export_unit_labels.py $D $B`. Inspect `$B/cvat/previews/`.
 12. Review in CVAT. One CVAT project holds the tasks of all batches. Add the labels of `labels.json` that the project does not have. Create a task in the project with `images.zip` and an empty subset, and import `instances_default.json` as COCO 1.0.
 13. Export the project, not the task, as COCO 1.0. Check that the export lists all images of `$D/annotations/instances_default.json`. Keep a copy of that file and replace it with the exported one.
-14. Copy `$B/labels.json` to `$D/labeler/<batch>.json`.
+14. Add the labels of the batch to the reference: `jq -s add $D/labeler/labels.json $B/labels.json > $B/all_labels.json`, then `mv $B/all_labels.json $D/labeler/labels.json`.
 
 Heavy steps pause above 88 °C (`thermal.py`).
 
@@ -83,7 +83,7 @@ Heavy steps pause above 88 °C (`thermal.py`).
 - SAM boxes are often wrong when units overlap, when a spell effect covers the unit, and when the body is far from its bar. Bars of flying units can be 200 px or more away from the body.
 - Suggested types need a check. For `BLH_E03`, with the other episodes as reference, 117 of 157 suggestions match the final decision.
 - `needs_review` does not mark all wrong labels.
-- Type corrections made in CVAT are not copied to `labeler/<batch>.json`. Type suggestions use the types from before the review.
+- Type corrections made in CVAT are not copied to `labeler/labels.json`. Type suggestions use the types from before the review.
 
 ## Batch `blh_full_001`
 

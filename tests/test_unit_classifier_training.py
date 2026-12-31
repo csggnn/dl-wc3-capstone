@@ -9,9 +9,9 @@ from hydra import compose, initialize_config_module
 from omegaconf import DictConfig
 from torch.utils.data import DataLoader
 
-from dl_wc3_capstone import train_unit_classifier as training
 from dl_wc3_capstone.evaluation import Prediction
-from dl_wc3_capstone.train_unit_classifier import build_datasets, build_transforms, evaluate
+from dl_wc3_capstone.unit_classifier import training
+from dl_wc3_capstone.unit_classifier.training import build_datasets, build_transforms, evaluate
 
 EPISODES = pathlib.Path(__file__).resolve().parent.parent / "data" / "samples" / "coco_episodes"
 # Overrides that select the committed sample set.

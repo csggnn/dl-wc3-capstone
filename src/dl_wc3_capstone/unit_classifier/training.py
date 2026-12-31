@@ -3,14 +3,12 @@
 import pathlib
 import subprocess
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from typing import Any
 
 import hydra
 import matplotlib.pyplot as plt
 import mlflow
-import mlflow.pytorch as mlflow_pytorch
-import PIL.Image
 import timm
 import timm.data
 import torch
@@ -23,9 +21,8 @@ from torchvision.transforms import Compose
 
 from dl_wc3_capstone import evaluation
 from dl_wc3_capstone.data import UnitDataSet
-
-# Turns a Unit crop into an input tensor of the model.
-Transform = Callable[[PIL.Image.Image], torch.Tensor]
+from dl_wc3_capstone.unit_classifier import model_store
+from dl_wc3_capstone.unit_classifier.transforms import Transform, build_test_transform
 
 
 def flatten(tree: object, prefix: str = "") -> dict[str, object]:
@@ -58,8 +55,7 @@ def build_transforms(
     Returns:
         The training transform and the evaluation transform.
     """
-    create_transform = timm.data.transforms_factory.create_transform
-    train_transform = create_transform(
+    train_transform = timm.data.transforms_factory.create_transform(
         **preprocessing,
         is_training=True,
         scale=tuple(augmentation.scale),
@@ -67,11 +63,9 @@ def build_transforms(
         hflip=augmentation.hflip,
         color_jitter=tuple(augmentation.color_jitter),
     )
-    eval_transform = create_transform(**preprocessing, is_training=False)
     # The return type of `create_transform` depends on its arguments.
     assert isinstance(train_transform, Compose)
-    assert isinstance(eval_transform, Compose)
-    return train_transform, eval_transform
+    return train_transform, build_test_transform(preprocessing)
 
 
 def build_datasets(
@@ -279,23 +273,7 @@ def log_class_metrics(split: str, results: list[evaluation.Prediction], classes:
     plt.close(fig)
 
 
-def log_model(model: torch.nn.Module, input_size: tuple[int, ...]) -> None:
-    """Log the model to the active run. Moves it to the CPU."""
-    # Stored on the CPU, so it loads on machines without a GPU. The saved format
-    # (pt2) records the model's computation by running it on `input_example`.
-    # Only the example's shape and dtype matter, so it holds zeros. The batch
-    # size of the saved model is variable only when the example has more than
-    # one image.
-    model = model.cpu().eval()
-    example = torch.zeros(2, *input_size).numpy()
-    # MLflow's check of the example loads the model on the GPU when there is one,
-    # which a model saved from the CPU does not support. The check is skipped.
-    mlflow_pytorch.log_model(
-        model, name="model", input_example=example, validate_serving_input=False
-    )
-
-
-@hydra.main(version_base=None, config_path="conf", config_name="unit_classifier")
+@hydra.main(version_base=None, config_path="../conf", config_name="unit_classifier")
 def main(cfg: DictConfig) -> None:
     mlflow.set_tracking_uri(cfg.mlflow.tracking_uri)
 
@@ -359,7 +337,9 @@ def main(cfg: DictConfig) -> None:
             log_grids("test", results, datasets["test"])
 
         if cfg.mlflow.log_model:
-            log_model(model, preprocessing["input_size"])
+            stored = model_store.StoredClassifier(model, preprocessing, classes, cfg.target.label)
+            uri = model_store.store(stored, name=run_name)
+            print(f"stored model: {uri}")
 
     # TODO: ONNX export with torch.onnx.export. Check its outputs against PyTorch's
     #       with onnxruntime.

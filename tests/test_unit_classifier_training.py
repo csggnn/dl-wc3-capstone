@@ -78,7 +78,12 @@ def test_datasets_follow_the_player_color_config() -> None:
 
 
 def test_test_dataset_is_built_on_request() -> None:
-    cfg = config(*SAMPLE, "target.classes=[house]")
+    cfg = config(
+        *SAMPLE,
+        "dataset.train_folders=[episode_1]",
+        "dataset.test_folders=[episode_3]",
+        "target.classes=[house]",
+    )
     arguments = (cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor)
     assert list(build_datasets(*arguments)) == ["train", "valid"]
     assert list(build_datasets(*arguments, include_test=True)) == ["train", "valid", "test"]
@@ -98,6 +103,27 @@ def test_requested_split_without_folders_is_rejected() -> None:
     build_datasets(cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor)
     with pytest.raises(ValueError, match="test"):
         build_datasets(cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor, include_test=True)
+
+
+def test_requested_split_without_boxes_is_rejected() -> None:
+    # The test folder of the sample set, episode_4, has no boxes.
+    cfg = config(*SAMPLE, "target.classes=[house]")
+    build_datasets(cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor)
+    with pytest.raises(ValueError, match=r"without samples: \['test'\]"):
+        build_datasets(cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor, include_test=True)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "splits"),
+    [
+        (["target.classes=[house]", "target.other=false"], r"\['valid'\]"),
+        (["target.classes=[house]", "dataset.min_box_pixels=1000000000"], r"\['train', 'valid'\]"),
+    ],
+)
+def test_split_with_all_boxes_filtered_out_is_rejected(overrides: list[str], splits: str) -> None:
+    cfg = config(*SAMPLE, *overrides)
+    with pytest.raises(ValueError, match=f"without samples: {splits}"):
+        build_datasets(cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor)
 
 
 def test_transforms_return_the_model_input_size() -> None:

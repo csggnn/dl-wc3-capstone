@@ -34,11 +34,14 @@ def store(stored: StoredClassifier, name: str) -> str:
     example = torch.zeros(2, *stored.preprocessing["input_size"]).numpy()
     # MLflow's check of the example loads the model on the GPU when there is one,
     # which a model saved from the CPU does not support. The check is skipped.
+    # Without `pip_requirements`, MLflow takes them from `uv export`, which lists the CUDA build of
+    # PyTorch. This fails when the CPU build is installed.
     info = mlflow_pytorch.log_model(
         model,
         name=name,
         input_example=example,
         validate_serving_input=False,
+        pip_requirements=mlflow_pytorch.get_default_pip_requirements(),
         metadata={
             "preprocessing": stored.preprocessing,
             "classes": stored.classes,

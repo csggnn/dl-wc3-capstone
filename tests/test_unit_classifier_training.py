@@ -1,0 +1,156 @@
+import pathlib
+import sys
+
+import PIL.Image
+import pytest
+import torch
+import torchvision.transforms.functional as tf
+from hydra import compose, initialize_config_module
+from omegaconf import DictConfig
+from torch.utils.data import DataLoader
+
+from dl_wc3_capstone.evaluation import Prediction
+from dl_wc3_capstone.unit_classifier import training
+from dl_wc3_capstone.unit_classifier.training import build_datasets, build_transforms, evaluate
+
+EPISODES = pathlib.Path(__file__).resolve().parent.parent / "data" / "samples" / "coco_episodes"
+# Overrides that select the committed sample set.
+SAMPLE = [
+    f"dataset.root={EPISODES}",
+    "dataset.train_folders=[episode_1,episode_3]",
+    "dataset.valid_folders=[episode_2]",
+    "dataset.test_folders=[episode_4]",
+    "dataset.min_box_pixels=0",
+]
+PREPROCESSING = {"input_size": (3, 32, 32), "interpolation": "bicubic"}
+
+
+class SmallModel(torch.nn.Module):
+    """Replacement for the pretrained model: a linear Head on the mean color."""
+
+    def __init__(self, num_classes: int) -> None:
+        super().__init__()
+        self.head = torch.nn.Linear(3, num_classes)
+
+    def get_classifier(self) -> torch.nn.Module:
+        return self.head
+
+    def forward(self, images: torch.Tensor) -> torch.Tensor:
+        return self.head(images.mean(dim=(2, 3)))
+
+
+def config(*overrides: str) -> DictConfig:
+    with initialize_config_module(config_module="dl_wc3_capstone.conf", version_base=None):
+        return compose(config_name="unit_classifier", overrides=list(overrides))
+
+
+@pytest.mark.parametrize("dataset", ["blh_full_001", "t1_screenshots"])
+@pytest.mark.parametrize(
+    ("target", "label"),
+    [
+        ("unit_type_34", "unit_type"),
+        ("unit_type_16", "unit_type"),
+        ("player_color", "player_color"),
+    ],
+)
+def test_every_config_combination_resolves(dataset: str, target: str, label: str) -> None:
+    cfg = config(f"dataset={dataset}", f"target={target}")
+    assert cfg.target.label == label
+    assert cfg.mlflow.experiment == cfg.target.experiment
+    assert cfg.dataset.annotations.startswith(cfg.data.dir)
+    assert cfg.dataset.valid_folders
+    assert cfg.evaluate_test is False
+    build_transforms(PREPROCESSING, cfg.dataset.augmentation)
+
+
+def test_datasets_follow_the_unit_type_config() -> None:
+    cfg = config(*SAMPLE, "target.classes=[house,castle]")
+    datasets = build_datasets(cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor)
+    assert datasets["train"].class_counts() == {"house": 2, "castle": 0, "other": 2}
+    assert datasets["valid"].class_counts() == {"house": 0, "castle": 1, "other": 1}
+
+
+def test_datasets_follow_the_player_color_config() -> None:
+    cfg = config(*SAMPLE, "target=player_color", "target.classes=null")
+    datasets = build_datasets(cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor)
+    assert datasets["train"].class_counts() == {"green": 2, "neutral": 1, "red": 2}
+    assert datasets["valid"].class_counts() == {"green": 1, "neutral": 0, "red": 1}
+
+
+def test_test_dataset_is_built_on_request() -> None:
+    cfg = config(*SAMPLE, "target.classes=[house]")
+    arguments = (cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor)
+    assert list(build_datasets(*arguments)) == ["train", "valid"]
+    assert list(build_datasets(*arguments, include_test=True)) == ["train", "valid", "test"]
+
+
+@pytest.mark.parametrize(
+    "override", ["dataset.valid_folders=[episode_1]", "dataset.test_folders=[episode_1]"]
+)
+def test_folder_in_two_splits_is_rejected(override: str) -> None:
+    cfg = config(*SAMPLE, override)
+    with pytest.raises(ValueError, match="episode_1"):
+        build_datasets(cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor)
+
+
+def test_requested_split_without_folders_is_rejected() -> None:
+    cfg = config(*SAMPLE, "dataset.test_folders=[]", "target.classes=[house]")
+    build_datasets(cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor)
+    with pytest.raises(ValueError, match="test"):
+        build_datasets(cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor, include_test=True)
+
+
+def test_transforms_return_the_model_input_size() -> None:
+    image = PIL.Image.new("RGB", (50, 70))
+    for transform in build_transforms(PREPROCESSING, config().dataset.augmentation):
+        assert transform(image).shape == (3, 32, 32)
+
+
+@pytest.mark.parametrize("evaluate_test", [False, True])
+def test_test_split_is_evaluated_once_after_the_last_epoch(
+    evaluate_test: bool, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def small_model(name: str, num_classes: int) -> torch.nn.Module:
+        return SmallModel(num_classes)
+
+    evaluated: list[int] = []
+
+    def counting_evaluate(
+        model: torch.nn.Module,
+        loader: DataLoader,
+        loss_fn: torch.nn.Module,
+        device: torch.device,
+    ) -> tuple[float, list[Prediction]]:
+        loss, results = evaluate(model, loader, loss_fn, device)
+        evaluated.append(len(results))
+        return loss, results
+
+    logged: list[tuple[int, set[str]]] = []
+    monkeypatch.setattr(training, "build_head_classifier", small_model)
+    monkeypatch.setattr(training, "evaluate", counting_evaluate)
+    monkeypatch.setattr(
+        training.mlflow, "log_metrics", lambda m, step: logged.append((step, set(m)))
+    )
+    overrides = [
+        *SAMPLE,
+        "dataset.train_folders=[episode_1]",
+        "dataset.test_folders=[episode_3]",
+        f"mlflow.tracking_uri=sqlite:///{tmp_path}/mlflow.db",
+        f"hydra.run.dir={tmp_path}",
+        "target.classes=null",
+        "target.other=false",
+        "device=cpu",
+        "train.epochs=3",
+        "train.num_workers=0",
+        f"evaluate_test={str(evaluate_test).lower()}",
+    ]
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["train", *overrides])
+    training.main()
+
+    assert len(evaluated) == 3 + evaluate_test
+    assert [step for step, _ in logged] == [0, 1, 2] + [2] * evaluate_test
+    test_steps = [
+        i for i, (_, names) in enumerate(logged) if any(n.startswith("test_") for n in names)
+    ]
+    assert test_steps == ([3] if evaluate_test else [])

@@ -44,7 +44,7 @@ dl-wc3-capstone-data/
 - The videos of `wc3_blh_1080p_001` are available up to 1080p. `claude_labeler/` requires screenshots of 2560x960 px, and enlarged 1920x720 px screenshots lose health bars.
 - Episode numbers identify the video and can have gaps in a dataset.
 - Each file in `src/dl_wc3_capstone/conf/dataset/` describes one dataset: `root` points to its folder and `annotations` to its `instances_default.json`.
-- The folder that holds a screenshot assigns its boxes to a split. `train_folders` and `test_folders` in the dataset file list the folders of each split.
+- The folder that holds a screenshot assigns its boxes to a split. `train_folders`, `valid_folders` and `test_folders` in the dataset file list the folders of each split. `test_folders` can be empty.
 
 ## Unit samples
 
@@ -55,6 +55,6 @@ dl-wc3-capstone-data/
 - `target.label` selects the label of a box: its COCO category, e.g. `OR_grunt`, or its `player_color` attribute.
 - Class ids index `target.classes`, in the order of the list. With `target.classes=null`, every label is a class, in alphabetical order.
 - With `target.other=true`, the class `other` follows the listed classes. It holds the boxes with other labels, except `unknown`. Boxes without a class are skipped.
-- Both splits have the same classes. A class can have no boxes in a split.
+- All splits have the same classes. A class can have no boxes in a split.
 - The number of classes sets the number of outputs of the Head.
 - A sample's display name is `<screenshot stem>_<annotation id>`. CVAT can renumber annotation ids between exports.

@@ -2,6 +2,7 @@
 
 import pathlib
 import subprocess
+from collections import Counter
 from collections.abc import Iterable
 from typing import Any
 
@@ -52,7 +53,7 @@ def build_transforms(
         augmentation: Limits of the random changes, `dataset.augmentation` in the config.
 
     Returns:
-        The training transform and the test transform.
+        The training transform and the evaluation transform.
     """
     train_transform = timm.data.transforms_factory.create_transform(
         **preprocessing,
@@ -71,20 +72,33 @@ def build_datasets(
     dataset: DictConfig,
     target: DictConfig,
     train_transform: Transform,
-    test_transform: Transform,
-) -> tuple[UnitDataSet, UnitDataSet]:
-    """Build the training and test datasets.
+    eval_transform: Transform,
+    *,
+    include_test: bool = False,
+) -> dict[str, UnitDataSet]:
+    """Build the datasets `train` and `valid`, and with `include_test` also `test`.
 
     Args:
         dataset: Images, annotations and split, `dataset` in the config.
         target: Label to predict and its classes, `target` in the config.
         train_transform: Transform of the training crops.
-        test_transform: Transform of the test crops.
+        eval_transform: Transform of the validation and test crops.
+        include_test: Build the test dataset. Requires test folders in `dataset`.
+
+    Returns:
+        The datasets by split name. Each has at least one sample.
     """
-    train_folders = list(dataset.train_folders)
-    test_folders = list(dataset.test_folders)
-    if shared := sorted(set(train_folders) & set(test_folders)):
-        raise ValueError(f"folders in both splits: {shared}")
+    folders = {
+        "train": list(dataset.train_folders),
+        "valid": list(dataset.valid_folders),
+        "test": list(dataset.test_folders),
+    }
+    uses = Counter(name for names in folders.values() for name in set(names))
+    if shared := sorted(name for name, count in uses.items() if count > 1):
+        raise ValueError(f"folders in more than one split: {shared}")
+    splits = ["train", "valid", "test"] if include_test else ["train", "valid"]
+    if empty := [split for split in splits if not folders[split]]:
+        raise ValueError(f"splits without folders: {empty}")
 
     def build(folders: list[str], transform: Transform) -> UnitDataSet:
         return UnitDataSet(
@@ -98,7 +112,14 @@ def build_datasets(
             min_box_pixels=dataset.min_box_pixels,
         )
 
-    return build(train_folders, train_transform), build(test_folders, test_transform)
+    transforms = {"train": train_transform, "valid": eval_transform, "test": eval_transform}
+    datasets = {split: build(folders[split], transforms[split]) for split in splits}
+    if empty := [split for split, built in datasets.items() if not len(built)]:
+        raise ValueError(
+            f"splits without samples: {empty}. Their folders have no box with a selected class "
+            f"and at least {dataset.min_box_pixels} pixels"
+        )
+    return datasets
 
 
 def build_head_classifier(name: str, num_classes: int) -> timm.models.VisionTransformer:
@@ -195,6 +216,24 @@ def evaluate(
     return loss_sum / len(results), results
 
 
+def split_metrics(
+    split: str, loss: float, results: list[evaluation.Prediction], classes: list[str]
+) -> dict[str, float]:
+    """Metrics of the predictions on one split. The names start with `<split>_`."""
+    matrix = evaluation.confusion_matrix(results, len(classes))
+    return {
+        f"{split}_loss": loss,
+        f"{split}_acc": evaluation.accuracy(matrix),
+        f"{split}_balanced_acc": evaluation.balanced_accuracy(matrix),
+        f"{split}_mean_f1": evaluation.mean_f1(evaluation.class_metrics(matrix, classes)),
+    }
+
+
+def format_metrics(metrics: dict[str, float]) -> str:
+    """Metrics on one line, with 3 decimals."""
+    return ", ".join(f"{k} {v:.3f}" for k, v in metrics.items())
+
+
 def git_tags() -> dict[str, str]:
     """MLflow tags with the commit of the code. Empty outside a git repository.
 
@@ -215,25 +254,28 @@ def git_tags() -> dict[str, str]:
     }
 
 
-def log_grids(results: list[evaluation.Prediction], dataset: UnitDataSet) -> None:
-    """Log prediction grids to the Artifacts tab of the active run."""
+def log_grids(split: str, results: list[evaluation.Prediction], dataset: UnitDataSet) -> None:
+    """Log prediction grids to the active run. File names start with `split`."""
     mistakes = [r for r in results if r.true_id != r.pred_id]
-    print(f"test mistakes: {len(mistakes)} / {len(results)}")
-    for name, rows in {"test_predictions": results, "test_mistakes": mistakes}.items():
+    print(f"{split} mistakes: {len(mistakes)} / {len(results)}")
+    for name, rows in {"predictions": results, "mistakes": mistakes}.items():
         if rows:
             fig = evaluation.prediction_grid(rows, dataset)
-            mlflow.log_figure(fig, f"{name}.png")
+            mlflow.log_figure(fig, f"{split}_{name}.png")
             plt.close(fig)
 
 
-def log_class_metrics(results: list[evaluation.Prediction], classes: list[str]) -> None:
-    """Log the metrics of each class and the confusion matrix to the active run."""
+def log_class_metrics(split: str, results: list[evaluation.Prediction], classes: list[str]) -> None:
+    """Log the metrics of each class and the confusion matrix to the active run.
+
+    File names start with `split`.
+    """
     matrix = evaluation.confusion_matrix(results, len(classes))
     metrics = evaluation.class_metrics(matrix, classes)
-    mlflow.log_text(evaluation.metrics_csv(metrics), "test_class_metrics.csv")
-    mlflow.log_text(evaluation.confusion_csv(matrix, classes), "test_confusion_matrix.csv")
+    mlflow.log_text(evaluation.metrics_csv(metrics), f"{split}_class_metrics.csv")
+    mlflow.log_text(evaluation.confusion_csv(matrix, classes), f"{split}_confusion_matrix.csv")
     fig = evaluation.confusion_figure(matrix, classes)
-    mlflow.log_figure(fig, "test_confusion_matrix.png")
+    mlflow.log_figure(fig, f"{split}_confusion_matrix.png")
     plt.close(fig)
 
 
@@ -251,8 +293,9 @@ def main(cfg: DictConfig) -> None:
     print(f"input preprocessing: {preprocessing}")
 
     transforms = build_transforms(preprocessing, cfg.dataset.augmentation)
-    train_dataset, test_dataset = build_datasets(cfg.dataset, cfg.target, *transforms)
-    counts = {"train": train_dataset.class_counts(), "test": test_dataset.class_counts()}
+    datasets = build_datasets(cfg.dataset, cfg.target, *transforms, include_test=cfg.evaluate_test)
+    classes = datasets["train"].classes
+    counts = {split: dataset.class_counts() for split, dataset in datasets.items()}
     print_class_counts(f"Samples per class ({cfg.target.label})", counts)
 
     loader_options: dict[str, Any] = {
@@ -261,11 +304,12 @@ def main(cfg: DictConfig) -> None:
         "persistent_workers": cfg.train.num_workers > 0,
         "pin_memory": use_cuda,
     }
-    train_loader = t_data.DataLoader(train_dataset, shuffle=True, **loader_options)
-    test_loader = t_data.DataLoader(test_dataset, shuffle=False, **loader_options)
+    loaders = {
+        split: t_data.DataLoader(dataset, shuffle=split == "train", **loader_options)
+        for split, dataset in datasets.items()
+    }
 
-    num_classes = len(train_dataset.classes)
-    model = build_head_classifier(cfg.model.name, num_classes).to(device)
+    model = build_head_classifier(cfg.model.name, len(classes)).to(device)
 
     loss_fn = torch.nn.CrossEntropyLoss()
     optimizer = torch.optim.AdamW(params=model.get_classifier().parameters(), lr=cfg.train.lr)
@@ -279,27 +323,27 @@ def main(cfg: DictConfig) -> None:
 
         results: list[evaluation.Prediction] = []
         for epoch in range(cfg.train.epochs):
-            train_loss, train_acc = train_epoch(model, train_loader, loss_fn, optimizer, device)
-            test_loss, results = evaluate(model, test_loader, loss_fn, device)
-            matrix = evaluation.confusion_matrix(results, num_classes)
-            class_metrics = evaluation.class_metrics(matrix, test_dataset.classes)
-            metrics = {
-                "train_loss": train_loss,
-                "train_acc": train_acc,
-                "test_loss": test_loss,
-                "test_acc": evaluation.accuracy(matrix),
-                "test_balanced_acc": evaluation.balanced_accuracy(matrix),
-                "test_mean_f1": evaluation.mean_f1(class_metrics),
-            }
+            train_loss, train_acc = train_epoch(model, loaders["train"], loss_fn, optimizer, device)
+            valid_loss, results = evaluate(model, loaders["valid"], loss_fn, device)
+            metrics = {"train_loss": train_loss, "train_acc": train_acc}
+            metrics |= split_metrics("valid", valid_loss, results, classes)
             mlflow.log_metrics(metrics, step=epoch)
-            print(f"epoch {epoch}: " + ", ".join(f"{k} {v:.3f}" for k, v in metrics.items()))
+            print(f"epoch {epoch}: {format_metrics(metrics)}")
 
-        log_class_metrics(results, test_dataset.classes)
-        log_grids(results, test_dataset)
+        log_class_metrics("valid", results, classes)
+        log_grids("valid", results, datasets["valid"])
+
+        if cfg.evaluate_test:
+            # One evaluation of the final model. Choices based on the test score bias it.
+            test_loss, results = evaluate(model, loaders["test"], loss_fn, device)
+            metrics = split_metrics("test", test_loss, results, classes)
+            mlflow.log_metrics(metrics, step=cfg.train.epochs - 1)
+            print(f"test: {format_metrics(metrics)}")
+            log_class_metrics("test", results, classes)
+            log_grids("test", results, datasets["test"])
+
         if cfg.mlflow.log_model:
-            stored = model_store.StoredClassifier(
-                model, preprocessing, train_dataset.classes, cfg.target.label
-            )
+            stored = model_store.StoredClassifier(model, preprocessing, classes, cfg.target.label)
             uri = model_store.store(stored, name=run_name)
             print(f"stored model: {uri}")
 

@@ -5,8 +5,9 @@
 root: ${data.dir}/datasets/wc3_t1_screenshot_set_001
 # COCO file with the Unit bounding boxes of all screenshots.
 annotations: ${dataset.root}/annotations/instances_default.json
-# Folders of `root` in each split.
-test_folders: [test]
+# Folders of `root` in each split. The validation split is the folder `test`.
+valid_folders: [test]
+test_folders: []
 train_folders: [train]
 # Boxes whose crop has fewer pixels are skipped.
 min_box_pixels: 1024

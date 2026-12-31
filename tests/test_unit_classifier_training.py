@@ -1,5 +1,6 @@
 import pathlib
 import sys
+from typing import Any
 
 import PIL.Image
 import pytest
@@ -9,9 +10,15 @@ from hydra import compose, initialize_config_module
 from omegaconf import DictConfig
 from torch.utils.data import DataLoader
 
+from dl_wc3_capstone.data import UnitDataSet
 from dl_wc3_capstone.evaluation import Prediction
 from dl_wc3_capstone.unit_classifier import training
-from dl_wc3_capstone.unit_classifier.training import build_datasets, build_transforms, evaluate
+from dl_wc3_capstone.unit_classifier.training import (
+    build_datasets,
+    build_transforms,
+    evaluate,
+    train_epoch,
+)
 
 EPISODES = pathlib.Path(__file__).resolve().parent.parent / "data" / "samples" / "coco_episodes"
 # Overrides that select the committed sample set.
@@ -139,21 +146,37 @@ def test_test_split_is_evaluated_once_after_the_last_epoch(
     def small_model(name: str, num_classes: int) -> torch.nn.Module:
         return SmallModel(num_classes)
 
-    evaluated: list[int] = []
+    datasets: dict[str, UnitDataSet] = {}
+    # Splits in the order of their use, for training and for evaluation.
+    used: list[tuple[str, str]] = []
 
-    def counting_evaluate(
+    def record(use: str, loader: DataLoader) -> None:
+        used.extend((use, split) for split, built in datasets.items() if built is loader.dataset)
+
+    def recording_build_datasets(*args: Any, **kwargs: Any) -> dict[str, UnitDataSet]:
+        datasets.update(build_datasets(*args, **kwargs))
+        return datasets
+
+    def recording_train_epoch(
+        model: torch.nn.Module, loader: DataLoader, *args: Any
+    ) -> tuple[float, float]:
+        record("train", loader)
+        return train_epoch(model, loader, *args)
+
+    def recording_evaluate(
         model: torch.nn.Module,
         loader: DataLoader,
         loss_fn: torch.nn.Module,
         device: torch.device,
     ) -> tuple[float, list[Prediction]]:
-        loss, results = evaluate(model, loader, loss_fn, device)
-        evaluated.append(len(results))
-        return loss, results
+        record("evaluate", loader)
+        return evaluate(model, loader, loss_fn, device)
 
     logged: list[tuple[int, set[str]]] = []
     monkeypatch.setattr(training, "build_head_classifier", small_model)
-    monkeypatch.setattr(training, "evaluate", counting_evaluate)
+    monkeypatch.setattr(training, "build_datasets", recording_build_datasets)
+    monkeypatch.setattr(training, "train_epoch", recording_train_epoch)
+    monkeypatch.setattr(training, "evaluate", recording_evaluate)
     monkeypatch.setattr(
         training.mlflow, "log_metrics", lambda m, step: logged.append((step, set(m)))
     )
@@ -174,7 +197,8 @@ def test_test_split_is_evaluated_once_after_the_last_epoch(
     monkeypatch.setattr(sys, "argv", ["train", *overrides])
     training.main()
 
-    assert len(evaluated) == 3 + evaluate_test
+    epoch = [("train", "train"), ("evaluate", "valid")]
+    assert used == epoch * 3 + [("evaluate", "test")] * evaluate_test
     assert [step for step, _ in logged] == [0, 1, 2] + [2] * evaluate_test
     test_steps = [
         i for i, (_, names) in enumerate(logged) if any(n.startswith("test_") for n in names)

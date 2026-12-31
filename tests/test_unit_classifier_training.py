@@ -44,7 +44,7 @@ def config(*overrides: str) -> DictConfig:
         return compose(config_name="unit_classifier", overrides=list(overrides))
 
 
-@pytest.mark.parametrize("dataset", ["blh_full_001", "t1_screenshots"])
+@pytest.mark.parametrize("dataset", ["blh_full_001", "blh_full_002", "t1_screenshots"])
 @pytest.mark.parametrize(
     ("target", "label"),
     [

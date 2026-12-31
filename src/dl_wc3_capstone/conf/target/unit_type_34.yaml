@@ -6,7 +6,7 @@ experiment: unit-type-classifier
 # Add a class `other` for boxes with a label outside `classes`. Boxes labeled `unknown` are skipped.
 other: true
 # Labels that are classes. `null` selects every label of the annotation file.
-# These labels have at least 40 boxes in the training episodes of wc3_blh_full_001, and at least
+# These labels have at least 40 boxes in the training episodes of blh_full_001.yaml, and at least
 # 5 boxes in each of 3 or more training matches.
 classes:
   - HU_archmage

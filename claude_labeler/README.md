@@ -92,3 +92,10 @@ Heavy steps pause above 88 °C (`thermal.py`).
 - 6299 boxes with 80 labels, 1570 with `needs_review`. 237 boxes were set by hand.
 - A person reviewed `BLH_E01` and `BLH_E02` in CVAT. The other episodes are not reviewed.
 - After the review, 507 of 527 boxes in `BLH_E01` and 414 of 416 in `BLH_E02` have the same type, color and position as before.
+
+## Batches `blh_full_002` and `blh_full_003`
+
+Types and colors were assigned by Claude (Opus 5.6). No box is reviewed by a person.
+
+- `blh_full_002`: 131 images, `BLH_E18` to `BLH_E20`, 1058 boxes, 228 with `needs_review`.
+- `blh_full_003`: 1400 images, 31 episodes from `BLH_E21` to `BLH_E61`, 11900 boxes, 3117 with `needs_review`.

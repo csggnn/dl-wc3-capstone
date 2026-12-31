@@ -1,0 +1,62 @@
+# Screenshots of YouTube videos, 51 episodes. The folders and annotations are those of blh_full_001.
+
+defaults:
+  - blh_full_001
+  - _self_
+
+# Folders of `root` in each split. A person reviewed the labels of BLH_E01 and BLH_E02. The labels
+# of the other episodes, including the test episodes, come from claude_labeler/ without a review.
+valid_folders:
+  - BLH_E01
+  - BLH_E02
+  - BLH_E13
+  - BLH_E15
+  - BLH_E18
+  - BLH_E19
+  - BLH_E34
+  - BLH_E51
+test_folders:
+  - BLH_E21
+  - BLH_E25
+  - BLH_E26
+  - BLH_E30
+  - BLH_E31
+  - BLH_E35
+  - BLH_E36
+  - BLH_E37
+  - BLH_E41
+  - BLH_E45
+  - BLH_E49
+  - BLH_E61
+train_folders:
+  - BLH_E03
+  - BLH_E04
+  - BLH_E05
+  - BLH_E06
+  - BLH_E07
+  - BLH_E08
+  - BLH_E09
+  - BLH_E10
+  - BLH_E11
+  - BLH_E12
+  - BLH_E14
+  - BLH_E16
+  - BLH_E17
+  - BLH_E20
+  - BLH_E22
+  - BLH_E23
+  - BLH_E24
+  - BLH_E27
+  - BLH_E28
+  - BLH_E29
+  - BLH_E33
+  - BLH_E39
+  - BLH_E40
+  - BLH_E42
+  - BLH_E43
+  - BLH_E44
+  - BLH_E46
+  - BLH_E47
+  - BLH_E48
+  - BLH_E50
+  - BLH_E60

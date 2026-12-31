@@ -4,7 +4,9 @@ root: ${data.dir}/datasets/wc3_blh_full_001
 # COCO file with the Unit bounding boxes of all screenshots.
 annotations: ${dataset.root}/annotations/instances_default.json
 # Folders of `root` in each split. A person reviewed the labels of BLH_E01 and BLH_E02.
-test_folders: [BLH_E01, BLH_E02]
+valid_folders: [BLH_E01, BLH_E02]
+# This dataset has no test folders. `evaluate_test=true` requires them.
+test_folders: []
 train_folders:
   - BLH_E03
   - BLH_E04

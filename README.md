@@ -15,9 +15,9 @@ One-time setup:
 - Data folder: `~/Projects/dl-wc3-capstone-data/`, outside the repository. `WC3_DATA_DIR` or `data.dir=<path>` selects another folder. Layout in `data/README.md`.
 
 Commands:
-- Run: `uv run train-unit-classifier`. Trains the Head on the Unit crops of the training folders, evaluates on the test folders after each epoch, and logs the run to MLflow. Needs the MLflow server. Settings are in `src/dl_wc3_capstone/conf/unit_classifier.yaml`. `dataset=<name>` and `target=<name>` select a file in `conf/dataset/` and `conf/target/`, e.g. `target=unit_type_16`. The default dataset is `blh_full_001`. The command for the Tier 1 screenshots is in `conf/dataset/t1_screenshots.yaml`. Hydra overrides follow the command, e.g. `uv run train-unit-classifier train.epochs=10 mlflow.log_model=true`.
+- Run: `uv run train-unit-classifier`. Trains the Head on the Unit crops of the training folders, evaluates on the validation folders after each epoch, and logs the run to MLflow. Needs the MLflow server. `evaluate_test=true` also evaluates on the test folders, once, after the last epoch. Settings are in `src/dl_wc3_capstone/conf/unit_classifier.yaml`. `dataset=<name>` and `target=<name>` select a file in `conf/dataset/` and `conf/target/`, e.g. `target=unit_type_16`. The default dataset is `blh_full_001`. The command for the Tier 1 screenshots is in `conf/dataset/t1_screenshots.yaml`. Hydra overrides follow the command, e.g. `uv run train-unit-classifier train.epochs=10 mlflow.log_model=true`.
 - MLflow server: `uv run python scripts/mlflow_server.py`. One server for all worktrees, at `mlflow.tracking_uri` (http://localhost:5000). Stores runs in `<data folder>/mlflow/`.
-- Compare runs: `uv run python scripts/compare_runs.py <run id> <run id>`. Prints the test F1 of each class that the runs share, and the mean. The class `other` is left out. The runs must have the same test set. Needs the MLflow server.
+- Compare runs: `uv run python scripts/compare_runs.py <run id> <run id>`. Prints the validation F1 of each class that the runs share, and the mean. `--split test` selects the test F1 of runs with `evaluate_test=true`. The class `other` is left out. The runs must have the same samples in the split. Needs the MLflow server.
 - All local checks: `uvx pre-commit run --all-files`
 - Tests: `uv run pytest`
 - Type checker: `uv run pyright`

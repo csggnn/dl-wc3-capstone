@@ -13,6 +13,10 @@ model:
   # timm model name. Weights download from the Hugging Face Hub (timm/<name>) on first use.
   name: vit_small_patch16_224.augreg_in21k_ft_in1k
 
+# Evaluate the model on the test folders once, after the last epoch. Settings are chosen on the
+# validation folders, which are evaluated after each epoch.
+evaluate_test: false
+
 mlflow:
   # MLflow experiment that holds the runs.
   experiment: ${target.experiment}

@@ -41,7 +41,6 @@ dl-wc3-capstone-data/
 - In `wc3_blh_full_001`, file names in `instances_default.json` have no episode folder.
 - `instances_default.json` of `wc3_blh_full_001` has no entry for the 118 screenshots without labeled Units.
 - `wc3_blh_full_001` has two splits. `blh_full_001.yaml` uses `BLH_E01` to `BLH_E17`. `blh_full_002.yaml` uses all 51 episodes: 31 train, 8 validation, 12 test.
-- The labels of `BLH_E18` to `BLH_E20` come from the batch `blh_full_002`, and the labels of `BLH_E21` to `BLH_E61` from the batch `blh_full_003`. `labeler_batches/blh_full_003_test` holds the CVAT package of the 12 test episodes.
 - The test labels of `blh_full_002.yaml` are not reviewed. The test score measures the agreement with the labels of `claude_labeler/`.
 - `BLH_E32` and `BLH_E38` have one frozen frame each and are not labeled.
 - The videos of `wc3_blh_1080p_001` are available up to 1080p. `claude_labeler/` requires screenshots of 2560x960 px, and enlarged 1920x720 px screenshots lose health bars.

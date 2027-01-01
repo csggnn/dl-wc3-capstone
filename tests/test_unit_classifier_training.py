@@ -1,5 +1,6 @@
 import pathlib
 import sys
+from typing import Any
 
 import PIL.Image
 import pytest
@@ -9,9 +10,15 @@ from hydra import compose, initialize_config_module
 from omegaconf import DictConfig
 from torch.utils.data import DataLoader
 
+from dl_wc3_capstone.data import UnitDataSet
 from dl_wc3_capstone.evaluation import Prediction
 from dl_wc3_capstone.unit_classifier import training
-from dl_wc3_capstone.unit_classifier.training import build_datasets, build_transforms, evaluate
+from dl_wc3_capstone.unit_classifier.training import (
+    build_datasets,
+    build_transforms,
+    evaluate,
+    train_epoch,
+)
 
 EPISODES = pathlib.Path(__file__).resolve().parent.parent / "data" / "samples" / "coco_episodes"
 # Overrides that select the committed sample set.
@@ -78,7 +85,12 @@ def test_datasets_follow_the_player_color_config() -> None:
 
 
 def test_test_dataset_is_built_on_request() -> None:
-    cfg = config(*SAMPLE, "target.classes=[house]")
+    cfg = config(
+        *SAMPLE,
+        "dataset.train_folders=[episode_1]",
+        "dataset.test_folders=[episode_3]",
+        "target.classes=[house]",
+    )
     arguments = (cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor)
     assert list(build_datasets(*arguments)) == ["train", "valid"]
     assert list(build_datasets(*arguments, include_test=True)) == ["train", "valid", "test"]
@@ -100,6 +112,27 @@ def test_requested_split_without_folders_is_rejected() -> None:
         build_datasets(cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor, include_test=True)
 
 
+def test_requested_split_without_boxes_is_rejected() -> None:
+    # The test folder of the sample set, episode_4, has no boxes.
+    cfg = config(*SAMPLE, "target.classes=[house]")
+    build_datasets(cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor)
+    with pytest.raises(ValueError, match=r"without samples: \['test'\]"):
+        build_datasets(cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor, include_test=True)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "splits"),
+    [
+        (["target.classes=[house]", "target.other=false"], r"\['valid'\]"),
+        (["target.classes=[house]", "dataset.min_box_pixels=1000000000"], r"\['train', 'valid'\]"),
+    ],
+)
+def test_split_with_all_boxes_filtered_out_is_rejected(overrides: list[str], splits: str) -> None:
+    cfg = config(*SAMPLE, *overrides)
+    with pytest.raises(ValueError, match=f"without samples: {splits}"):
+        build_datasets(cfg.dataset, cfg.target, tf.to_tensor, tf.to_tensor)
+
+
 def test_transforms_return_the_model_input_size() -> None:
     image = PIL.Image.new("RGB", (50, 70))
     for transform in build_transforms(PREPROCESSING, config().dataset.augmentation):
@@ -113,21 +146,37 @@ def test_test_split_is_evaluated_once_after_the_last_epoch(
     def small_model(name: str, num_classes: int) -> torch.nn.Module:
         return SmallModel(num_classes)
 
-    evaluated: list[int] = []
+    datasets: dict[str, UnitDataSet] = {}
+    # Splits in the order of their use, for training and for evaluation.
+    used: list[tuple[str, str]] = []
 
-    def counting_evaluate(
+    def record(use: str, loader: DataLoader) -> None:
+        used.extend((use, split) for split, built in datasets.items() if built is loader.dataset)
+
+    def recording_build_datasets(*args: Any, **kwargs: Any) -> dict[str, UnitDataSet]:
+        datasets.update(build_datasets(*args, **kwargs))
+        return datasets
+
+    def recording_train_epoch(
+        model: torch.nn.Module, loader: DataLoader, *args: Any
+    ) -> tuple[float, float]:
+        record("train", loader)
+        return train_epoch(model, loader, *args)
+
+    def recording_evaluate(
         model: torch.nn.Module,
         loader: DataLoader,
         loss_fn: torch.nn.Module,
         device: torch.device,
     ) -> tuple[float, list[Prediction]]:
-        loss, results = evaluate(model, loader, loss_fn, device)
-        evaluated.append(len(results))
-        return loss, results
+        record("evaluate", loader)
+        return evaluate(model, loader, loss_fn, device)
 
     logged: list[tuple[int, set[str]]] = []
     monkeypatch.setattr(training, "build_head_classifier", small_model)
-    monkeypatch.setattr(training, "evaluate", counting_evaluate)
+    monkeypatch.setattr(training, "build_datasets", recording_build_datasets)
+    monkeypatch.setattr(training, "train_epoch", recording_train_epoch)
+    monkeypatch.setattr(training, "evaluate", recording_evaluate)
     monkeypatch.setattr(
         training.mlflow, "log_metrics", lambda m, step: logged.append((step, set(m)))
     )
@@ -148,7 +197,8 @@ def test_test_split_is_evaluated_once_after_the_last_epoch(
     monkeypatch.setattr(sys, "argv", ["train", *overrides])
     training.main()
 
-    assert len(evaluated) == 3 + evaluate_test
+    epoch = [("train", "train"), ("evaluate", "valid")]
+    assert used == epoch * 3 + [("evaluate", "test")] * evaluate_test
     assert [step for step, _ in logged] == [0, 1, 2] + [2] * evaluate_test
     test_steps = [
         i for i, (_, names) in enumerate(logged) if any(n.startswith("test_") for n in names)

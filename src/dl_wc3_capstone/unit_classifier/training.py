@@ -86,7 +86,7 @@ def build_datasets(
         include_test: Build the test dataset. Requires test folders in `dataset`.
 
     Returns:
-        The datasets by split name.
+        The datasets by split name. Each has at least one sample.
     """
     folders = {
         "train": list(dataset.train_folders),
@@ -113,7 +113,13 @@ def build_datasets(
         )
 
     transforms = {"train": train_transform, "valid": eval_transform, "test": eval_transform}
-    return {split: build(folders[split], transforms[split]) for split in splits}
+    datasets = {split: build(folders[split], transforms[split]) for split in splits}
+    if empty := [split for split, built in datasets.items() if not len(built)]:
+        raise ValueError(
+            f"splits without samples: {empty}. Their folders have no box with a selected class "
+            f"and at least {dataset.min_box_pixels} pixels"
+        )
+    return datasets
 
 
 def build_head_classifier(name: str, num_classes: int) -> timm.models.VisionTransformer:

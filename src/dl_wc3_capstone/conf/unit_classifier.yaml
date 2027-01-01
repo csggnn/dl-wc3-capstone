@@ -4,7 +4,7 @@
 defaults:
   - base
   # Images, annotations, split and augmentation: a file name in dataset/.
-  - dataset: blh_full_001
+  - dataset: blh_full_002
   # Label to predict and its classes: a file name in target/.
   - target: unit_type_34
   - _self_
@@ -28,6 +28,6 @@ train:
   batch_size: 64
   # AdamW learning rate.
   lr: 1.0e-3
-  epochs: 20
+  epochs: 8
   # Processes that load images. 0 loads them in the main process.
   num_workers: 8

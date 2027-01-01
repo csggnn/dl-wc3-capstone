@@ -1,9 +1,9 @@
 """Suggest a unit type for each health bar and draw review sheets for each match.
 
-Usage: suggest_types.py BATCH_DIR REF_DIR LABELS_DIR MATCH=CODE,... ...
+Usage: suggest_types.py BATCH_DIR REF_DIR LABELS_JSON MATCH=CODE,... ...
 
-REF_DIR holds `health_bars.json` and `units.npz` of the labeled images. LABELS_DIR holds their label
-files. MATCH=CODE lists the codes of the unit types that can appear in a match, e.g.
+REF_DIR holds `health_bars.json` and `units.npz` of the labeled images. LABELS_JSON holds their
+unit labels. MATCH=CODE lists the codes of the unit types that can appear in a match, e.g.
 E14_M1=HU,OR,NU.
 
 A type is a candidate if its median bar width in the labeled images differs from the bar by
@@ -19,7 +19,7 @@ import sys
 from collections import defaultdict
 
 import numpy as np
-from bars import match_of, read_json, save_sheets
+from bars import Label, match_of, read_json, save_sheets
 from PIL import Image, ImageDraw
 
 WIDTH_GAP = 3
@@ -40,7 +40,7 @@ def scores(x: np.ndarray, y: np.ndarray, z: np.ndarray) -> tuple[np.ndarray, np.
 
 
 def reference(
-    bars: dict[str, list], label_files: list[pathlib.Path]
+    bars: dict[str, list], labels: dict[str, list[Label]]
 ) -> tuple[dict[int, str], dict[str, float]]:
     """Type of each labeled bar id and median bar width of each type.
 
@@ -48,15 +48,14 @@ def reference(
     """
     types: dict[int, str] = {}
     widths = defaultdict(list)
-    for file in label_files:
-        for f, units in read_json(file).items():
-            ids = {tuple(b["bar"]): b["id"] for b in bars.get(f, [])}
-            for u in units:
-                bar = tuple(u["bar"])
-                if u["type"] == "unknown" or u["needs_review"] or bar not in ids:
-                    continue
-                types[ids[bar]] = u["type"]
-                widths[u["type"]].append(bar[2] - bar[0])
+    for f, units in labels.items():
+        ids = {tuple(b["bar"]): b["id"] for b in bars.get(f, [])}
+        for u in units:
+            bar = tuple(u["bar"])
+            if u["type"] == "unknown" or u["needs_review"] or bar not in ids:
+                continue
+            types[ids[bar]] = u["type"]
+            widths[u["type"]].append(bar[2] - bar[0])
     return types, {t: float(np.median(v)) for t, v in widths.items()}
 
 
@@ -92,7 +91,7 @@ def cell(crop: np.ndarray, bar_id: int, title: str, color: str) -> Image.Image:
 def main() -> None:
     batch, ref, labels = map(pathlib.Path, sys.argv[1:4])
     codes = {m: c.split(",") for m, c in (a.split("=") for a in sys.argv[4:])}
-    types, widths = reference(read_json(ref / "health_bars.json"), sorted(labels.glob("*.json")))
+    types, widths = reference(read_json(ref / "health_bars.json"), read_json(labels))
     print(len(types), "labeled bars")
     old, new = np.load(ref / "units.npz"), np.load(batch / "units.npz")
     keep = np.isin(old["ids"], list(types))

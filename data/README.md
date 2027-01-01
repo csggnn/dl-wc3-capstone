@@ -22,12 +22,15 @@ dl-wc3-capstone-data/
 │   │   ├── test/<screenshot>.{png,jpg}
 │   │   └── annotations/
 │   │       └── instances_default.json
-│   ├── wc3_blh_full_001/               703 screenshots of YouTube videos
-│   │   ├── BLH_E01/ to BLH_E17/        one folder per episode
+│   ├── wc3_blh_full_001/               2352 screenshots of YouTube videos, 2234 with labels
+│   │   ├── BLH_E01/ to BLH_E61/        one folder per episode
 │   │   ├── annotations/
 │   │   │   └── instances_default.json
-│   │   └── labeler/<batch>.json        reference labels for claude_labeler/
+│   │   └── labeler/labels.json         reference labels for claude_labeler/
+│   ├── wc3_blh_incoming/               2560x960 screenshots without labels, BLH_E32/ and BLH_E38/
+│   ├── wc3_blh_1080p_001/              1920x720 screenshots without labels, BLH_E52/ to BLH_E59/
 │   └── archived/                       deprecated datasets used by earlier versions
+├── labeler_batches/<batch>/            working files of claude_labeler/ batches, with the CVAT package in cvat/
 └── mlflow/
     ├── mlflow.db                       runs, parameters, metrics
     └── artifacts/                      logged models and files
@@ -36,6 +39,12 @@ dl-wc3-capstone-data/
 - `instances_default.json` holds the Unit bounding boxes of all screenshots, in COCO format.
 - The labels of `wc3_blh_full_001` come from `claude_labeler/`. A person reviewed `BLH_E01` and `BLH_E02`. The other episodes are not reviewed.
 - In `wc3_blh_full_001`, file names in `instances_default.json` have no episode folder.
+- `instances_default.json` of `wc3_blh_full_001` has no entry for the 118 screenshots without labeled Units.
+- `wc3_blh_full_001` has two splits. `blh_full_001.yaml` uses `BLH_E01` to `BLH_E17`. `blh_full_002.yaml` uses all 51 episodes: 31 train, 8 validation, 12 test.
+- The test labels of `blh_full_002.yaml` are not reviewed. The test score measures the agreement with the labels of `claude_labeler/`.
+- `BLH_E32` and `BLH_E38` have one frozen frame each and are not labeled.
+- The videos of `wc3_blh_1080p_001` are available up to 1080p. `claude_labeler/` requires screenshots of 2560x960 px, and enlarged 1920x720 px screenshots lose health bars.
+- Episode numbers identify the video and can have gaps in a dataset.
 - Each file in `src/dl_wc3_capstone/conf/dataset/` describes one dataset: `root` points to its folder and `annotations` to its `instances_default.json`.
 - The folder that holds a screenshot assigns its boxes to a split. `train_folders`, `valid_folders` and `test_folders` in the dataset file list the folders of each split. `test_folders` can be empty.
 

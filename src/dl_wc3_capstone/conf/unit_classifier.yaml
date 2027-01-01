@@ -4,7 +4,7 @@
 defaults:
   - base
   # Images, annotations, split and augmentation: a file name in dataset/.
-  - dataset: blh_full_001
+  - dataset: blh_full_002
   # Label to predict and its classes: a file name in target/.
   - target: unit_type_34
   - _self_

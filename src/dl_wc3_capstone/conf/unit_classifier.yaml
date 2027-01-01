@@ -28,6 +28,6 @@ train:
   batch_size: 64
   # AdamW learning rate.
   lr: 1.0e-3
-  epochs: 20
+  epochs: 8
   # Processes that load images. 0 loads them in the main process.
   num_workers: 8

@@ -1,9 +1,12 @@
 import pathlib
+import shutil
 import subprocess
 import sys
 from collections.abc import Iterator
 
 import mlflow
+import mlflow.artifacts as mlflow_artifacts
+import mlflow.models as mlflow_models
 import numpy as np
 import PIL.Image
 import pytest
@@ -94,6 +97,52 @@ def test_exported_classifier_matches_the_stored_one(model_uri: str, tmp_path: pa
     other = model_store.StoredClassifier(model, PREPROCESSING, CLASSES, "unit_type")
     with pytest.raises(ValueError, match="logits differ"):
         onnx_export.check_outputs(other, exported)
+
+    # Preprocessing that `OnnxClassifier` cannot apply fails the comparison.
+    exported.preprocessing = exported.preprocessing | {"crop_mode": "squash"}
+    with pytest.raises(ValueError, match="unsupported preprocessing"):
+        onnx_export.check_outputs(stored, exported)
+
+
+def test_exported_program_is_the_file_that_mlflow_checks(
+    model_uri: str, tmp_path: pathlib.Path
+) -> None:
+    """The program comes from the folder in `model_data`, not from another file in the model."""
+    source = mlflow_artifacts.download_artifacts(artifact_uri=model_uri)
+    folder = tmp_path / "model"
+    shutil.copytree(source, folder)
+    (folder / "data").rename(folder / "other")
+    (folder / "data").mkdir()
+    (folder / "data" / "model.pt2").write_bytes(b"unchecked")
+    config = folder / "MLmodel"
+    text = config.read_text()
+    assert "model_data: data\n" in text
+    config.write_text(text.replace("model_data: data\n", "model_data: other\n"))
+
+    program = model_store.load_exported_program(str(folder))
+    expected = model_store.load_exported_program(model_uri)
+    assert program.state_dict.keys() == expected.state_dict.keys()
+
+
+def test_upload_is_independent_of_the_output_file(
+    model_uri: str, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another export that writes the same output during the upload does not change the upload."""
+    output = tmp_path / "onnx" / "model.onnx"
+    log_artifact = mlflow.log_artifact
+
+    def log_during_other_export(*args: str, **kwargs: str) -> None:
+        output.write_bytes(b"other export")
+        log_artifact(*args, **kwargs)
+
+    monkeypatch.setattr(mlflow, "log_artifact", log_during_other_export)
+    onnx_export.publish(b"this export", output, model_uri)
+
+    run_id = mlflow_models.get_model_info(model_uri).run_id
+    uploaded = mlflow_artifacts.download_artifacts(f"runs:/{run_id}/onnx/model.onnx")
+    assert pathlib.Path(uploaded).read_bytes() == b"this export"
+    assert output.read_bytes() == b"this export"
+    assert list(output.parent.iterdir()) == [output]
 
 
 def test_inference_module_runs_without_the_package() -> None:

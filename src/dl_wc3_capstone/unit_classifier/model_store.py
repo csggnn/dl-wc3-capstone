@@ -84,6 +84,8 @@ def load_exported_program(model_uri: str) -> torch.export.ExportedProgram:
     Converters to other formats, such as ONNX, take this as input.
     """
     folder = mlflow_artifacts.download_artifacts(artifact_uri=model_uri)
-    # `torch.export.load` can run code from the file. MLflow's loader rejects such files.
+    # `torch.export.load` can run code from the file. MLflow's loader rejects such files. It takes
+    # the folder of the file from `model_data`, so the same file is checked and loaded.
     mlflow_pytorch.load_model(folder)
-    return torch.export.load(pathlib.Path(folder) / "data" / "model.pt2")
+    model_data = mlflow_models.get_model_info(folder).flavors["pytorch"]["model_data"]
+    return torch.export.load(pathlib.Path(folder) / model_data / "model.pt2")

@@ -1,0 +1,12 @@
+# Settings of the ONNX export of a Unit classifier. Shared settings are in base.yaml.
+# The export runs on the CPU. `device` has no effect.
+
+defaults:
+  - base
+  - _self_
+
+# MLflow URI of the stored model, e.g. `models:/m-<id>`. Training prints it when
+# `mlflow.log_model=true`.
+model_uri: ???
+# Path of the ONNX file. An existing file is replaced.
+output: outputs/onnx/unit_classifier.onnx

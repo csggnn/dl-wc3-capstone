@@ -11,12 +11,14 @@ dependencies = [
     "mlflow>=3.18.1",
     "onnx>=1.23.2",
     "onnxruntime>=1.32.0",
+    "onnxscript>=0.7.2",
     "scipy>=1.17",
     "timm>=1.0.32",
     "transformers>=5.27.1",
 ]
 
 [project.scripts]
+export-unit-classifier = "dl_wc3_capstone.unit_classifier.onnx_export:main"
 run-unit-classifier = "dl_wc3_capstone.unit_classifier.inference:main"
 train-unit-classifier = "dl_wc3_capstone.unit_classifier.training:main"
 

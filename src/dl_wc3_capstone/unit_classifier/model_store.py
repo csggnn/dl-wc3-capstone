@@ -1,8 +1,10 @@
 """Stores trained Unit classifiers in MLflow and loads them."""
 
+import pathlib
 from dataclasses import dataclass
 from typing import Any
 
+import mlflow.artifacts as mlflow_artifacts
 import mlflow.models as mlflow_models
 import mlflow.pytorch as mlflow_pytorch
 import torch
@@ -51,14 +53,37 @@ def store(stored: StoredClassifier, name: str) -> str:
     return info.model_uri
 
 
-def load(model_uri: str) -> StoredClassifier:
-    """Load a classifier from MLflow. The model runs on the CPU.
+def load_metadata(model_uri: str) -> dict[str, Any]:
+    """Load the `preprocessing`, `classes` and `target` of a stored classifier.
 
     Sequences in `preprocessing` are lists.
     """
     metadata = mlflow_models.get_model_info(model_uri).metadata
     assert metadata is not None, f"model has no metadata: {model_uri}"
+    return metadata
+
+
+def load(model_uri: str) -> StoredClassifier:
+    """Load a classifier from MLflow. The model runs on the CPU.
+
+    Sequences in `preprocessing` are lists.
+    """
+    metadata = load_metadata(model_uri)
     model = mlflow_pytorch.load_model(model_uri)
     return StoredClassifier(
-        model, metadata["preprocessing"], metadata["classes"], metadata["target"]
+        model=model,
+        preprocessing=metadata["preprocessing"],
+        classes=metadata["classes"],
+        target=metadata["target"],
     )
+
+
+def load_exported_program(model_uri: str) -> torch.export.ExportedProgram:
+    """Load the `torch.export` graph and weights of a stored classifier.
+
+    Converters to other formats, such as ONNX, take this as input.
+    """
+    folder = mlflow_artifacts.download_artifacts(artifact_uri=model_uri)
+    # `torch.export.load` can run code from the file. MLflow's loader rejects such files.
+    mlflow_pytorch.load_model(folder)
+    return torch.export.load(pathlib.Path(folder) / "data" / "model.pt2")

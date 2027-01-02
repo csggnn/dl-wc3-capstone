@@ -347,9 +347,6 @@ def main(cfg: DictConfig) -> None:
             uri = model_store.store(stored, name=run_name)
             print(f"stored model: {uri}")
 
-    # TODO: ONNX export with torch.onnx.export. Check its outputs against PyTorch's
-    #       with onnxruntime.
-
 
 if __name__ == "__main__":
     main()
